@@ -1,0 +1,143 @@
+# agent-debrief
+
+[한국어](README.ko.md)
+
+A Claude Code plugin for people who run several Claude Code sessions at once and let them send
+each other work with `SendMessage`.
+
+It records what the sessions ask each other and what comes back. When you ask, a **read-only
+refuter** checks an answer against the answering project's own files, inside that project's
+folder only. The result is a three-column brief (**confirmed / needs a check / dismissed**) and
+a map of who asked whom for what.
+
+> **Status: v0.1, not released.** The code and its automated tests are complete. Before the
+> first release: a check on real sessions (gate G9 in [`docs/gates.md`](docs/gates.md)), an
+> evaluation with a real model, a person's check with two sessions (`docs/DESIGN.md` §7
+> condition 17), and the type check against the engine's type files. The plugin's own
+> words (panel, command answers) are in Korean in v0.1.
+
+## What it does
+
+| Without it | With it |
+|---|---|
+| An answer from another session lands in your conversation, mixed with everything else. | Each request and its answer are kept together in a local ledger. |
+| You type "review and cross-check this" every time. | `/debrief run` starts a refuter that tries to disprove each claim from the answering project's files. |
+| The agent list is a list of names. | `/debrief map` draws arrows: who asked whom, when the answer came, what the review found. |
+
+It adds no new channel. Sessions talk through Claude Code's own `SendMessage` and `ListAgents`,
+and the refuter is an ordinary Claude Code subagent.
+
+## Requirements
+
+- Claude Code **2.1.318**. That is the version the runtime gates were run on. On any other
+  version, `/debrief run` stops and asks you to type `/debrief run anyway`.
+- The plugin must be loaded in **every** session that takes part, the one that asks and the one
+  that answers. A session without it records nothing.
+
+## Install (from a clone, until the first release)
+
+The plugin is not in a marketplace yet. Load it from a local clone in every session:
+
+```sh
+git clone <this repository> agent-debrief
+claude --plugin-dir ./agent-debrief
+```
+
+To load it in every session without the flag, name the folder (an absolute path) in
+`CLAUDE_CODE_PLUGIN_DIRS`, either in your shell or in the `env` block of
+`~/.claude/settings.json`.
+
+A one-line marketplace install will be added here when the repository is published.
+
+## Use
+
+| Command | What it does |
+|---|---|
+| `/debrief` | Opens the **agent-debrief** panel. It lists the exchanges that can be reviewed and, for each, the real folder the refuter would read. The conversation gets counts only. |
+| `/debrief run` | Starts a review for each row the panel marked ▶, at most five at a time, within 10 minutes of the panel showing those rows. It counts only when you enter it yourself (see "Safety in short"). |
+| `/debrief run anyway` | The same, on a Claude Code version the plugin was not checked against. |
+| `/debrief map` | Opens the map panel: arrows for each request and answer, and the review counts. `/debrief map all` also counts the records that could not be linked to an exchange. |
+| `/debrief clean` | Deletes this session's records and every record older than 14 days. A review still running keeps its records, and the list of refuter ids is kept. |
+| `/debrief clean all` | Deletes everything this plugin keeps in the ledger. |
+
+A finished review sends a notification with counts only, for example
+`agent-debrief: 검토 끝 ✅1 ❓1 ❌0`. The claims, evidence and reasons are drawn in the panel,
+never in the conversation, so your main session's model does not read them by accident.
+
+Each line in the brief looks like this (translated; the panel draws the Korean words: 확인됨, 추가 확인 필요, 기각, 근거 없음):
+
+```
+✅ confirmed
+  • api-server: “returns 429 after a failed login” — src/auth.ts:88
+❓ needs a check
+  • api-server: “all tests pass” — no evidence · a read-only tool cannot see test results
+❌ dismissed
+  • docs-site: “added the v2 command to the install guide” — docs/install.md:1-40 · no v2 command in that range
+```
+
+The text in quotes is the answering session's own words.
+
+## Safety in short
+
+The full list of promises and limits is in [SECURITY.md](SECURITY.md). Every promise maps to a
+completion condition in [`docs/DESIGN.md`](docs/DESIGN.md) §7.
+
+- **No network or process calls of its own, no telemetry.** CI compares what the plugin hooks
+  and calls against a fixed allow-list.
+- **Local ledger.** Messages (up to 1,200 characters sent, 2,000 received) and review results
+  are kept in a JSON file in your Claude Code configuration folder. Common key and token formats
+  are masked before anything is stored; the list is not complete. Entries older than 14 days are
+  deleted, except the ids of the refuters the plugin started (no message text, the latest 1,000),
+  which it keeps so it can go on refusing them.
+- **Reviews start only when you ask.** Only `/debrief run` that you enter yourself starts a
+  review, and only for the rows the panel showed you. The plugin ignores the command from
+  another plugin, from `claude -p` and from the Agent SDK, and Claude Code refused it through
+  Claude's Skill tool (gate G7). Clicking a link in the conversation counts as your own input,
+  even a link Claude wrote, so read what a link runs before you click it.
+- **The refuter reads only the answering folder.** Its tools are `Read`, `Grep` and `Glob`,
+  plus the hand-back call Claude Code uses to return a subagent's answer. It cannot edit files
+  or run commands. A guard resolves every path, following links and junctions, and refuses reads outside
+  the folder and of secret files such as `.env`, keys, `.git/` and `.ssh/`. Folders such as a
+  drive root, a home folder, a system folder, or one that overlaps the asking session's folder
+  are refused.
+- **Other sessions' messages are untrusted.** They reach the refuter inside marked untrusted
+  blocks, and the refuter's own answer is kept out of your main conversation.
+- **What a review sends.** The refuter is an ordinary subagent: the messages it reviews and the
+  files it reads go to the model provider your Claude Code session uses, like any subagent's.
+
+Things it cannot do, among others (see SECURITY.md, "Known limits"):
+
+- Another installed plugin can change what this plugin starts (`agent.spawn`), override its
+  guard, or rewrite your `/debrief` into `/debrief run`, because a plugin higher in the chain
+  has the last word. Run reviews only with plugins you trust.
+- A program running as you can type into your terminal, and what it types looks like your own
+  typing, so it could run `/debrief run`.
+- The guard exists only while the plugin is loaded. Do not disable or update the plugin while
+  a review is running.
+- The panel stops review text from slipping into the conversation by accident. It does not stop
+  a Claude that sets out to read the ledger file directly, for example in auto mode.
+
+## Development
+
+There is no `package.json` and no runtime dependency. You need Node.js and the `claude` CLI.
+
+```sh
+node scripts/check-plugin.mjs
+```
+
+This runs `claude plugin validate`, compares the hook and call list with the allow-list in
+`docs/DESIGN.md` §7 condition 2, checks the source rules, and runs `claude plugin test .` twice:
+once as is and once in a temporary copy whose `ACCEPT_SDK_ORIGIN` is `true`. It also runs `tsc`
+when the engine's type files are in `.claude-plugin/types/`; how to put them there is in
+[`docs/STRUCTURE.md`](docs/STRUCTURE.md) ("타입 검사"). CI runs the same script, without `tsc`.
+
+Test data is synthetic only. Never commit real session transcripts or ledger exports. Enable the
+pre-commit secret scan once per clone with `git config core.hooksPath .githooks` (it needs
+[gitleaks](https://github.com/gitleaks/gitleaks)).
+
+Rules for contributors, people and AI agents alike, are in [AGENTS.md](AGENTS.md). The design
+is in [`docs/DESIGN.md`](docs/DESIGN.md), and it changes before the code does.
+
+## License
+
+[MIT](LICENSE)

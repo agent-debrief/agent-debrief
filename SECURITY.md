@@ -1,0 +1,224 @@
+# Security Policy
+
+## Reporting a vulnerability
+
+Please do not open a public issue for a security problem.
+Use GitHub's private vulnerability reporting on this repository
+(**Security** tab → **Report a vulnerability**).
+We aim to acknowledge a report within 7 days.
+
+## What this plugin does with your data
+
+Each promise below is enforced by a test, or, where it rests on how Claude Code itself
+behaves, was checked in a runtime gate (`docs/gates.md`) on the Claude Code version a
+release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/DESIGN.md` §7.
+
+- **No network or process calls of its own, no telemetry.** CI compares the plugin's hook
+  and call list (as `claude plugin validate` reports it) against a fixed allowlist.
+- **Where your data goes.** The ledger is a local file in your Claude Code configuration
+  folder. When you run `/debrief`, the refuter is an ordinary Claude Code subagent: like any
+  agent, the messages it reviews and the files it reads are sent to the model provider your
+  Claude Code session uses. Nothing is sent anywhere else. (Desktop notifications go
+  through Claude Code's notification setting, including any notification hooks you set
+  up yourself; they carry counts only.)
+- **Stores messages, not files.** The ledger keeps the messages sessions send each other
+  (up to 1,200 characters sent and 2,000 received), which session and working folder they
+  came from, and review results. Evidence is stored only as `path:line`. Each verdict also
+  keeps a one-line reason written by the refuter (120 characters at most); it may paraphrase
+  a file it read. Common key and token formats (listed in `docs/DESIGN.md` §②) are redacted
+  from every stored text field before anything is cut to length; a stored folder path is
+  not altered, and is dropped instead if it looks like it contains a key. The list is not complete: a
+  password or secret in a format it does not know is stored as written.
+- **Old entries are removed.** Entries older than 14 days are deleted, whichever session
+  wrote them, the next time any session records a message, starts, or runs `/debrief`. The
+  one exception is the list of refuter ids the plugin started (no message text, at most the
+  latest 1,000), which it keeps so it can still refuse those refuters later.
+  `/debrief clean all` deletes the whole ledger. In the session where you run it, it also
+  clears what the plugin holds in memory, except the ids of the refuters it started and,
+  for a review still running, its folder and the paths it has read (no message text),
+  which it needs to keep refusing those refuters. Other Claude Code sessions that are open
+  at that moment keep what they hold in memory (recent messages from other sessions, the
+  last briefing) until they end; Claude Code drops all of it when a session ends. The ledger is a plain-text JSON
+  file in your Claude Code configuration folder (`plugins/store/`); uninstalling the plugin
+  may leave it there, and you can delete it by hand.
+- **Reviews start only when you ask.** `/debrief` shows, in its panel, which folders a review
+  would read. Only `/debrief run` that you enter yourself (typed or clicked at the terminal,
+  or through Remote Control, where the panel must have been drawn on a screen other than
+  the terminal (which screen drew it is what that screen's app reports);
+  clicking a link in the conversation counts as your own input,
+  even a link Claude wrote, so read what a link runs before you click it)
+  starts reviews, and only the ones that panel drew for you in the last 10 minutes; a
+  review whose folder or messages changed since then is refused. The panel shows each
+  folder's real location (after following links). The plugin ignores the command when
+  another plugin runs it, and Claude cannot run it through its Skill tool (Claude Code
+  refused this in gate G7). It also ignores the command from `claude -p` or the Agent SDK,
+  because Claude can start those from a shell; there is no setting that turns this on. On a
+  Claude Code version this plugin was not checked against, `/debrief run` stops and asks you to type
+  `/debrief run anyway`. A review is refused when the folder is a drive root, a folder of
+  home folders (`C:\Users`, `/Users`, `/home`), looks like a home folder, is an operating-system
+  folder or inside one (such as `/proc`, `/etc`, `/dev`, `C:\Windows`, `C:\ProgramData`), has a secret-folder
+  name in its path (such as `.aws` or `AppData`), or overlaps the top folder of the session
+  that asked (the same folder, any folder above it, or a folder inside it). Each review is limited to 30 model
+  turns, and to 80 file reads
+  and searches within 10 minutes; the limit stops further reads, not the refuter's writing
+  of its answer.
+- **Treats other sessions' messages as untrusted.** The recording hooks never act on a
+  message's text. Messages reach the refuter inside marked untrusted blocks. In auto mode,
+  Claude Code hands a finished subagent's answer to your main conversation; the plugin
+  drops that hand-off for the refuter, so you see one line ("Prompt dropped by a hook:
+  agent-debrief: …") and your main conversation receives nothing. While a review is running
+  or has just finished (10 minutes; if Claude is answering at that point, until a minute
+  after that answer ends), the
+  plugin also drops any hand-off from another agent (or from a source Claude Code does not
+  name) unless it is a message another session sent you or a known subagent's report.
+  Background-task notifications, scheduled prompts, channel and Slack messages, messages
+  another session forwarded, automatic continuations and other plugins' prompts are passed
+  through, except a background-task notification that names a refuter. As a second layer,
+  any line about to be stored in your main conversation that carries a refuter's id is
+  replaced by one fixed line, whichever way it arrived (except lines you typed and messages
+  from other sessions already matched as such; the transcript file may still keep a tool's
+  structured record), and during a review window Claude's
+  tools for pulling queued events and task results (`Poll`, `FetchInboxMessage`, `GetTask`)
+  are refused (a list of agents keeps its other rows; only the refuter's row is removed). The briefing, the folder names and the reasons a review was refused are drawn
+  in a panel, not in the conversation; the `/debrief` text your main conversation can read
+  holds counts only. (Other installed plugins can read the values the panel draws from.
+  The panel stops review text from slipping into the conversation by accident; it does not stop a
+  Claude that sets out to read it: in auto mode Claude can read the ledger file and
+  subagent transcripts on your computer directly.)
+  Claims are shown in quotes as the answering session's own words. Once a review is
+  finished, every further tool call of its refuter is refused. Your main conversation cannot
+  send the refuter messages at all, while it runs or after: such a message would reach it
+  outside the untrusted blocks, so the plugin refuses it.
+- **The refuter reads only the answering project's folder.** Its tools are `Read`, `Grep`
+  and `Glob`, plus the hand-back call Claude Code uses to return a subagent's answer (only
+  with its one text field and the engine's common fields, as observed in gate G8); it runs without your CLAUDE.md, starts in the answering session's folder, and
+  cannot edit files or run commands. A subagent inherits your session's permission mode, so
+  this plugin does not rely on permission prompts: its own guard resolves every path
+  (following symbolic links and Windows junctions) and refuses any read
+  outside that folder, any
+  relative, network or short-name path, any tool input field it does not know, and secret
+  files inside it (`.env*`, `*.env`, key files such as `*.pem`, `*.key`, `*.ppk`, `credentials*`, `.git/`, `.ssh/`, `.aws/`, `.claude/`,
+  `.config/`, `AppData/` and others listed in `docs/DESIGN.md` §③), matching names without
+  regard to letter case or look-alike Unicode spellings; Claude Code's own file reads for
+  the refuter (a path written after `@`, files it attaches on its own such as a nearby
+  `CLAUDE.md`) are refused or left out too; paths with invisible or
+  direction-changing characters are refused. If the guard itself fails, the refuter's call is refused. `Grep`
+  and `Glob` return file names only; each name is resolved the same way, and secret files
+  and names that lead outside the folder are removed from the results.
+- **It answers one kind of permission prompt for you.** Starting the refuter in a folder does
+  not give it permission to read there, so in the default permission mode every read would
+  ask you. The plugin turns that prompt into an allow only when all of these hold: the call
+  is the refuter's, the tool is `Read`, `Grep` or `Glob` and reports itself read-only, the
+  path passes the guard above, and Claude Code's own answer was its "you haven't granted it
+  yet" prompt for reading that path, with no rule, hook or plugin behind it. It never
+  overrides a deny, an ask rule you wrote in your settings, another plugin's or hook's ask,
+  a tool's own safety check, or an organization limit, and it never answers a prompt in
+  your main conversation. If this check fails, the refuter's call is refused, not allowed.
+- **Short notifications.** Notifications and toasts carry counts only (60 characters at
+  most), never message text, claims or reasons.
+
+## Known limits
+
+- The ledger is a plain file that any program running as you can edit, including the
+  answering session's own agent. The guard, the permission answer and the hand-off drop do
+  not trust it: a running review's folder, limits and refuter ids are held by Claude Code
+  for your session (the plugin's session state, which survives a plugin reload and which no
+  other program can write). A forged ledger entry can still add a made-up exchange to the
+  panel, with a folder of its choosing; the panel shows that folder before you run a
+  review, and the folder rules above still apply. A forged entry can also make the panel
+  show a review result that no refuter produced. It cannot make the plugin hide lines in
+  your conversation or block your messages to other sessions: those checks use only refuter
+  ids that Claude Code itself lists or that this session started. It can, however, name
+  one of your own subagents that has already left Claude Code's list as a refuter; that
+  subagent's late report is then dropped and waking it again is refused.
+- A file swapped for a link after the guard checks it, read, and swapped back before the
+  guard checks again is not caught. Only someone who can write to the answering folder can
+  do this.
+- `Glob` results are capped at 100 by Claude Code before the plugin sees them. The plugin
+  refuses a capped result, but whether a secret-named file matching a pattern exists can
+  still show at that boundary (its name's presence, never its content).
+- The folder rules know common home locations by name (`C:\Users`, `/Users`, `/home`,
+  `/var/home`, WSL's `/mnt/c/Users`, macOS `/System/Volumes/Data/Users`, and `Users` or `home`
+  on another volume). A folder of
+  home folders elsewhere is not recognised. Extra folders the asking session added with
+  `--add-dir` are not checked for overlap. Because a review never reads the asking
+  session's folder or any folder above it, a session started in a parent folder (for
+  example your home folder, or `~/projects` while the answers came from
+  `~/projects/api-server`) cannot review those answers; start it in its own project folder.
+- Whether an old refuter can be woken in a resumed session was not tested. The plugin keeps
+  the latest 1,000 refuter ids and names it started in the ledger (until `/debrief clean
+  all`) so it can still refuse their calls. An id that fell out of that list, or that a
+  program running as you deleted from the ledger, is not recognised after a resume.
+- A program running as you can type into your terminal (for example with `tmux send-keys`),
+  and what it types looks like your own typing, so it could run `/debrief run`. Such a
+  program can already read your files without this plugin.
+- A folder alias that is not a plain spelling (a Windows `subst` or mapped drive, a Linux
+  bind mount) can name the asking session's own folder without matching it. macOS's
+  `/System/Volumes/Data` prefix is recognised, and `/.vol/` spellings and folders that hold
+  whole volumes (`/Volumes`, `/System`, `/mnt`) are refused.
+- Checking where a path really leads follows links. Claude Code's file functions refuse a
+  network location without touching it, but whether that also holds when a link inside the
+  answering folder points at a network share (`\\host\share`) was not checked; if it does
+  not, checking the link could open a connection (on Windows this can send your sign-in
+  hash). Only someone who can write to the answering folder can plant such a link: a path
+  that is only written in a message is checked by its spelling and never looked up unless it
+  is inside the answering folder.
+- Claude Code resolved Windows junctions when the plugin asked for a path's real location
+  (gate G8, Claude Code 2.1.318). On a version it was not checked against, `/debrief run`
+  asks you to confirm first.
+- While a review is running or has just finished, a message another session sends you
+  arrives only if it reaches your conversation exactly as the plugin received it. That held
+  for a session that was idle (gate G8); for a message that arrives while Claude is still
+  answering it was not observed. If it arrives in another form it is dropped from your
+  conversation (you see a dropped-prompt line), and you can still read it in the
+  `/debrief` panel. The same happens if another installed plugin changes such a message on
+  its way in.
+- During that window, a report from one of your own other subagents is passed through only
+  while Claude Code still lists that subagent. A report it held back until after the
+  subagent left the list is dropped (you see a dropped-prompt line).
+- The panel check trusts that what the plugin drew is what you saw. Another installed
+  plugin can draw over the panel, and Claude Code can still refuse a drawing after the
+  plugin handed it over; in both cases the folder list you see may differ.
+- The secret-file list is best effort. The guard checks where a path really leads, but a
+  hard link inside the answering folder that points at a file elsewhere keeps its own name
+  and is read. Any program running as you can make one without admin rights, including the
+  answering session's agent (the party whose answer is being checked) or, in auto mode, a
+  Claude session that a message talked into it.
+- Files the refuter reads are sent to your model provider and kept in Claude Code's own
+  conversation records on your computer, like any subagent's reads. The 14-day removal
+  applies to this plugin's ledger only.
+- In some failures the plugin blocks more than the refuter: while Claude Code cannot list
+  running subagents, it refuses every subagent's tool calls in that session; and if its own
+  hand-off check fails, it drops every subagent's hand-off. Each case is shown in the status
+  line or as a dropped-prompt line.
+- The plugin recognises the refuter's hand-off and the "not granted yet" prompt by the way
+  Claude Code 2.1.318 words them. If a later version words the prompt differently, the
+  plugin stops answering it and you are asked as usual. On a version it was not checked
+  against, `/debrief run` asks you to confirm with `/debrief run anyway`, and during a review
+  window hand-offs in an unknown framing are dropped; outside that window an unknown framing
+  is passed through. Releases name the Claude Code version they were checked against.
+- The guard exists only while the plugin is loaded. Do not disable or update the plugin
+  while a review is running (`/debrief` lists running reviews).
+- Other installed plugins can defeat the guard: a plugin can rewrite how Claude Code starts
+  subagents (`agent.spawn`), answer file lookups with a false real path (`fs.stat`), allow
+  a tool call above this plugin (`tool.call`, `tool.check`), or rewrite the values this
+  plugin keeps in session state (`state.set`), or rewrite your `/debrief` into
+  `/debrief run` before this plugin sees it. They can also read those values (review
+  folders, the paths a refuter read, and recent messages from other sessions, up to 4,000
+  characters each), see the content of every file the refuter reads
+  (through their own `tool.call` hooks) and hear the refuter's whole answer (through
+  `turn.complete`). This plugin cannot prevent that. Review the plugins
+  you install.
+- A fork can reuse this plugin's name. Install from this repository at a release tag, and
+  run `claude plugin validate` on what you installed to see the hooks and calls it uses.
+
+- Any program running as you can end a running review early by editing the ledger (marking
+  its record finished): the plugin treats a finished record as the end of that review. This
+  only stops a review; it never lets the refuter read more.
+- While you edit the plugin's own files with hot reload on, the previous copy of the plugin
+  may finish writes it had started. Claude Code drops that copy; if a write lands anyway, the
+  review it belongs to is refused rather than widened.
+
+## Supported versions
+
+Only the latest release receives security fixes.

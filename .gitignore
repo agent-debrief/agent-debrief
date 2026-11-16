@@ -1,0 +1,36 @@
+# Secrets and local config: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+.claude/settings.local.json
+
+# Real session data: tests and examples use synthetic fixtures only
+*.jsonl
+transcripts/
+ledger-export/
+
+# Files the engine writes
+.claude-plugin/types/
+.mcpb-cache/
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Logs
+*.log
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+*.swp
+.vscode/
+.idea/

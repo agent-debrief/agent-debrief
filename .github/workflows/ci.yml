@@ -1,0 +1,63 @@
+# DESIGN.md §7 conditions 1 and 2: validate, the allow-list, the source rules, the tests (also in the
+# ACCEPT_SDK_ORIGIN copy), and a secret scan of the whole history. tsc needs the engine's type files,
+# which CI cannot produce; it runs locally before a release (docs/STRUCTURE.md, "타입 검사").
+# The runner is Windows: the tests' synthetic paths are Windows paths (C:/work/...), which the engine
+# resolves as relative paths on Linux or macOS (docs/STRUCTURE.md, "CI").
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      # The Claude Code version the runtime gates were run on (src/config.ts VERIFIED_VERSIONS).
+      CLAUDE_CODE_VERSION: 2.1.318
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e
+      DISABLE_AUTOUPDATER: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Secret scan (gitleaks, whole history)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $archive = "gitleaks_$($env:GITLEAKS_VERSION)_windows_x64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          Invoke-WebRequest -Uri "https://github.com/gitleaks/gitleaks/releases/download/v$($env:GITLEAKS_VERSION)/$archive" -OutFile $zip
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($hash -ne $env:GITLEAKS_SHA256) { throw "gitleaks checksum mismatch: $hash" }
+          $dir = Join-Path $env:RUNNER_TEMP 'gitleaks'
+          Expand-Archive -Path $zip -DestinationPath $dir
+          & (Join-Path $dir 'gitleaks.exe') git --redact --no-banner .
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install the Claude Code CLI
+        shell: pwsh
+        run: npm install -g "@anthropic-ai/claude-code@$($env:CLAUDE_CODE_VERSION)"
+
+      - name: Plugin checks (validate, allow-list, source rules, tests)
+        shell: pwsh
+        run: |
+          claude --version
+          node scripts/check-plugin.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

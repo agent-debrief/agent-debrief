@@ -1,0 +1,7 @@
+# Store every text file with LF so Windows and macOS/Linux contributors produce the same diff
+* text=auto eol=lf
+
+*.png binary
+*.gif binary
+*.jpg binary
+*.webp binary

@@ -1,0 +1,9 @@
+#!/bin/sh
+# Block a commit when staged changes contain a key or token.
+# Enable once per clone: git config core.hooksPath .githooks
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so staged files were not scanned." >&2
+  echo "Install it (https://github.com/gitleaks/gitleaks) or commit with care." >&2
+  exit 1
+fi
+exec gitleaks git --pre-commit --staged --redact --no-banner

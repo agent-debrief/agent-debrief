@@ -1,0 +1,234 @@
+// DESIGN.md §7 conditions 7 (start rules), 11 (results), 14 (clean). Synthetic data only.
+import { describe, expect, test } from 'claude-code/testing'
+
+import { ACCEPT_SDK_ORIGIN } from '../src/config'
+import { AGENT, ME, PEER, ROOT, TARGET, world, type WorldOptions } from './fixtures/world'
+
+/** In the ACCEPT_SDK_ORIGIN=true copy the drawn-list checks are skipped by design: these cases hold only in the repository. */
+const DRAWN_RULES = !ACCEPT_SDK_ORIGIN
+
+const REQ = 'Please check the login handler returns 429 on repeated failure.'
+const ANS = 'Done: src/auth.ts returns 429 after five failures, see line 88.'
+const env = (t: string) => `<cross-session-message from="x" from-name="peer" from-mode="m">\n${t}\n</cross-session-message>`
+
+/** One bundle: A asked B, B answered A. */
+function ledger(answerCwd: string = TARGET) {
+  return {
+    [`msg:${ME}:10-aaaaaa`]: { kind: 'sent', at: 10, session: ME, cwd: ROOT, toName: 'answerer', text: REQ, truncated: false },
+    [`msg:${PEER}:11-bbbbbb`]: { kind: 'received', at: 11, session: PEER, cwd: answerCwd, text: env(REQ).replace(/\s+/g, ' '), truncated: false },
+    [`msg:${PEER}:12-cccccc`]: { kind: 'sent', at: 12, session: PEER, cwd: answerCwd, toName: 'main', text: ANS, truncated: false },
+    [`msg:${ME}:13-dddddd`]: { kind: 'received', at: 13, session: ME, cwd: ROOT, text: env(ANS).replace(/\s+/g, ' '), truncated: false },
+  }
+}
+
+const PANE = (surface: 'terminal' | 'desktop' | 'mobile') =>
+  ({
+    plugin: 'agent-debrief',
+    surface,
+    component: 'Pane',
+    requestId: 'debrief-brief',
+    props: { title: 'agent-debrief 브리핑', isFocused: false, bodyColumns: 120, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
+  }) as never
+
+const cmd = (args: string, kind = 'composer') => ({ command: 'debrief', args, origin: { kind }, presentation: {} }) as never
+
+async function shown($: any, surface: 'terminal' | 'desktop' | 'mobile' = 'terminal', kind = 'composer') {
+  await $.command.run(cmd('', kind))
+  const ui = await $.ui.mount(PANE(surface))
+  await ui.unmount()
+}
+
+function setup(on: any, extra: WorldOptions = {}) {
+  const spawned: Record<string, unknown>[] = []
+  const w = world(on, { store: ledger(), ...extra, onSpawn: e => spawned.push(e) })
+  return { w, spawned }
+}
+
+describe('condition 7: starting reviews', () => {
+  test('/debrief starts nothing; /debrief run after a drawn list starts one, with the target as cwd', async ($, on) => {
+    const { spawned } = setup(on)
+    await shown($)
+    expect(spawned.length).toBe(0)
+    const r = await $.command.run(cmd('run'))
+    expect((r as { text: string }).text).toBe('시작 1개, 거부 0개')
+    expect(spawned.length).toBe(1)
+    // The kit hands the spawn down in the Agent tool's shape.
+    expect(spawned[0]?.subagent_type ?? spawned[0]?.subagentType).toBe('agent-debrief:refuter')
+    expect(spawned[0]?.cwd).toBe(TARGET)
+    expect(String(spawned[0]?.prompt).includes(TARGET)).toBe(true)
+  })
+
+  test('run without a shown list starts nothing and opens the pane', async ($, on) => {
+    const { spawned } = setup(on)
+    const r = await $.command.run(cmd('run'))
+    expect((r as { text: string }).text).toBe('창에서 대상 폴더를 확인한 뒤 다시 /debrief run')
+    expect(spawned.length).toBe(0)
+  })
+
+  test('a list never drawn (pane not mounted) starts nothing', async ($, on) => {
+    if (!DRAWN_RULES) return
+    const { spawned } = setup(on)
+    await $.command.run(cmd(''))
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+  })
+
+  test('plugin and sdk origins do nothing for run and clean', async ($, on) => {
+    const { spawned } = setup(on)
+    await shown($)
+    for (const kind of ACCEPT_SDK_ORIGIN ? ['plugin'] : ['plugin', 'sdk']) {
+      for (const a of ['run', 'run anyway', 'clean', 'clean all']) {
+        expect((await $.command.run(cmd(a, kind)) as { text: string }).text).toBe('사람이 직접 입력해야 합니다')
+      }
+    }
+    expect(spawned.length).toBe(0)
+  })
+
+  test('a plugin-origin /debrief clears the shown list', async ($, on) => {
+    const { w, spawned } = setup(on)
+    await shown($)
+    expect(w.state.get('shownList') !== null).toBe(true)
+    await $.command.run(cmd('', 'plugin'))
+    expect(w.state.get('shownList')).toBe(null)
+    await shown($, 'terminal', 'plugin')
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+  })
+
+  test('isPlaced false clears the shown list', async ($, on) => {
+    if (!DRAWN_RULES) return
+    const { spawned } = setup(on, { placed: false })
+    await shown($)
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+  })
+
+  test('an unverified engine version stops run; run anyway starts', async ($, on) => {
+    const { spawned } = setup(on, { version: '2.1.319' })
+    await shown($)
+    const r = await $.command.run(cmd('run'))
+    expect((r as { text: string }).text.includes('run anyway')).toBe(true)
+    expect(spawned.length).toBe(0)
+    await $.command.run(cmd('run anyway'))
+    expect(spawned.length).toBe(1)
+  })
+
+  test('a list older than 10 minutes starts nothing', async ($, on) => {
+    const { w, spawned } = setup(on)
+    await shown($)
+    await w.clock.advance(10 * 60_000 + 1)
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+  })
+
+  test('an answer changed after the list was shown is refused', async ($, on) => {
+    const { w, spawned } = setup(on)
+    await shown($)
+    const k = `msg:${PEER}:12-cccccc`
+    w.store.set(k, { ...(w.store.get(k) as object), text: ANS + ' And all tests pass.' })
+    const r = await $.command.run(cmd('run'))
+    expect((r as { text: string }).text).toBe('시작 0개, 거부 1개')
+    expect(spawned.length).toBe(0)
+  })
+
+  test('a bridge run needs the list drawn on a non-terminal surface', async ($, on) => {
+    if (!DRAWN_RULES) return
+    const { spawned } = setup(on)
+    await shown($, 'terminal', 'bridge')
+    await $.command.run(cmd('run', 'bridge'))
+    expect(spawned.length).toBe(0)
+    await shown($, 'mobile', 'bridge')
+    await $.command.run(cmd('run', 'bridge'))
+    expect(spawned.length).toBe(1)
+  })
+
+  test('the asking root overlapping the target, and a home-like target, are refused', async ($, on) => {
+    const { spawned } = setup(on, { store: ledger(`${ROOT}/sub`) })
+    await shown($)
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+  })
+
+  test('a target with .ssh right below it is refused', async ($, on) => {
+    const { spawned } = setup(on, { missing: p => !p.split('\\').join('/').endsWith('/.ssh') })
+    await shown($)
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+  })
+
+  test('network spellings in the ledger cwd are never stat-ed', async ($, on) => {
+    const { w, spawned } = setup(on, { store: ledger('\\\\host\\share\\x') })
+    await shown($)
+    expect(w.stats.some(p => p.includes('host'))).toBe(false)
+    expect(spawned.length).toBe(0)
+  })
+
+  test('rev: written five times refused: no spawn', async ($, on) => {
+    let block = false
+    const { w, spawned } = setup(on, { refuseSet: k => block && k.startsWith('rev:') })
+    await shown($)
+    block = true
+    const running = $.command.run(cmd('run'))
+    for (let i = 0; i < 20; i++) await w.clock.advance(100)
+    await running
+    expect(spawned.length).toBe(0)
+  })
+})
+
+describe('condition 11: results', () => {
+  test('the refuter turn.complete stores verdicts, notifies counts, and a second one changes nothing', async ($, on) => {
+    let rid = ''
+    const { w } = setup(on, { agents: () => [{ id: AGENT, type: 'agent-debrief:refuter', description: `agent-debrief review ${rid}`, status: 'running', spawnedBy: 'agent-debrief' } as never] })
+    on('turn.complete', (_: unknown, e: { answer: string }) => ({ text: e.answer }))
+    on('tool.call', () => ({ result: {} as never }))
+    await shown($)
+    await $.command.run(cmd('run'))
+    rid = Object.keys((w.state.get('reviews') ?? {}) as object)[0] ?? ''
+    await $.tool.call({ tool: 'Read', file_path: `${TARGET}/src/auth.ts`, agentId: AGENT } as never)
+    const block = JSON.stringify({ claims: [{ n: 1, claim: 'src/auth.ts returns 429 after five failures', verdict: 'confirmed', evidence: `${TARGET}/src/auth.ts:88`, reason: 'line 88' }] })
+    await $.turn.complete({ agentId: AGENT, answer: block, reason: 'answer', durationMs: 1, isAborted: false, turnId: 't' } as never)
+    await w.clock.settle()
+    const rev = [...w.store.entries()].find(([k]) => k.startsWith('rev:'))?.[1] as { status: string; verdicts: { evidence: string; verdict: string }[] }
+    expect(rev.status).toBe('done')
+    expect(rev.verdicts[0]?.evidence).toBe('src/auth.ts:88')
+    expect(w.notes.some(n => n.includes('✅1'))).toBe(true)
+    await $.turn.complete({ agentId: AGENT, answer: '{"claims":[]}', reason: 'answer', durationMs: 1, isAborted: false, turnId: 't2' } as never)
+    await w.clock.settle()
+    const again = [...w.store.entries()].find(([k]) => k.startsWith('rev:'))?.[1] as { verdicts: unknown[] }
+    expect(again.verdicts.length).toBe(1)
+  })
+
+  test('an aborted refuter turn fails the review', async ($, on) => {
+    let rid = ''
+    const { w } = setup(on, { agents: () => [{ id: AGENT, type: 'agent-debrief:refuter', description: `agent-debrief review ${rid}`, status: 'running', spawnedBy: 'agent-debrief' } as never] })
+    on('turn.complete', (_: unknown, e: { answer: string }) => ({ text: e.answer }))
+    await shown($)
+    await $.command.run(cmd('run'))
+    rid = Object.keys((w.state.get('reviews') ?? {}) as object)[0] ?? ''
+    await $.turn.complete({ agentId: AGENT, answer: '', reason: 'aborted', durationMs: 1, isAborted: true, turnId: 't' } as never)
+    await w.clock.settle()
+    const rev = [...w.store.entries()].find(([k]) => k.startsWith('rev:'))?.[1] as { status: string }
+    expect(rev.status).toBe('failed')
+  })
+
+  test('a spawn that is denied fails the review', async ($, on) => {
+    const { w } = setup(on, { spawnId: null })
+    await shown($)
+    const r = await $.command.run(cmd('run'))
+    await w.clock.settle()
+    expect((r as { text: string }).text).toBe('시작 0개, 거부 1개')
+  })
+})
+
+describe('condition 14: clean', () => {
+  test('clean keeps ref:, clean all removes every key', async ($, on) => {
+    const { w } = setup(on, { store: { ...ledger(), [`ref:${AGENT}`]: { at: 1, session: ME } } })
+    await $.command.run(cmd('clean'))
+    expect(w.store.has(`ref:${AGENT}`)).toBe(true)
+    expect(w.store.has(`msg:${ME}:10-aaaaaa`)).toBe(false)
+    expect(w.store.has(`msg:${PEER}:12-cccccc`)).toBe(true)
+    const r = await $.command.run(cmd('clean all'))
+    expect((r as { text: string }).text.startsWith('모두 지웠습니다')).toBe(true)
+    expect(w.store.size).toBe(0)
+  })
+})
