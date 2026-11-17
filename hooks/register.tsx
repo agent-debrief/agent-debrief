@@ -164,8 +164,9 @@ export const register: Register = on => {
         ))}
       </Box>
     )
-    // The run list counts as drawn only once its rows are in the tree this hook hands back.
-    if (drawnListId) markDrawn(drawnListId, e.surface)
+    // The run list counts as drawn only once its rows are in the tree this hook hands back, and not when the pane
+    // is seated as a `widget` (2.1.325: the small form of a minimized pane, not read as a list).
+    if (drawnListId && String((e.props as { placement?: unknown }).placement) !== 'widget') markDrawn(drawnListId, e.surface)
     return tree
   })
   on('ui.render', { component: 'Pane', requestId: MAP_PANE }, async ($, e) => {

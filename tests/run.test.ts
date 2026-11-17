@@ -1,7 +1,7 @@
 // DESIGN.md §7 conditions 7 (start rules), 11 (results), 14 (clean). Synthetic data only.
 import { describe, expect, test } from 'claude-code/testing'
 
-import { ACCEPT_SDK_ORIGIN } from '../src/config'
+import { ACCEPT_SDK_ORIGIN, VERIFIED_VERSIONS } from '../src/config'
 import { AGENT, ME, PEER, ROOT, TARGET, world, type WorldOptions } from './fixtures/world'
 
 /** In the ACCEPT_SDK_ORIGIN=true copy the drawn-list checks are skipped by design: these cases hold only in the repository. */
@@ -65,6 +65,22 @@ describe('condition 7: starting reviews', () => {
     expect(spawned.length).toBe(0)
   })
 
+  test('a list seated only as a minimized widget is not drawn and starts nothing', async ($, on) => {
+    if (!DRAWN_RULES) return
+    const { spawned } = setup(on)
+    await $.command.run(cmd(''))
+    const p = PANE('desktop') as unknown as { props: Record<string, unknown> }
+    const ui = await $.ui.mount({ ...p, props: { ...p.props, placement: 'widget' } } as never)
+    await ui.unmount()
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(0)
+    // Control: the refused run showed a new list; seated as a dock it is drawn and run starts.
+    const dock = await $.ui.mount({ ...p, props: { ...p.props, placement: 'dock' } } as never)
+    await dock.unmount()
+    await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(1)
+  })
+
   test('a list never drawn (pane not mounted) starts nothing', async ($, on) => {
     if (!DRAWN_RULES) return
     const { spawned } = setup(on)
@@ -112,6 +128,15 @@ describe('condition 7: starting reviews', () => {
     await $.command.run(cmd('run anyway'))
     expect(spawned.length).toBe(1)
   })
+
+  for (const version of VERIFIED_VERSIONS) {
+    test(`verified engine version ${version} runs without anyway`, async ($, on) => {
+      const { spawned } = setup(on, { version })
+      await shown($)
+      await $.command.run(cmd('run'))
+      expect(spawned.length).toBe(1)
+    })
+  }
 
   test('a list older than 10 minutes starts nothing', async ($, on) => {
     const { w, spawned } = setup(on)

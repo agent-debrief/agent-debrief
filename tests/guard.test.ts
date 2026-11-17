@@ -161,6 +161,11 @@ describe('condition 8a: tool.check hook', () => {
     coreAnswer = { ...ask(`${TARGET}/a.ts`), rule: 'Read(*)' }
     const e = await $.tool.check({ tool: 'Read', input: { file_path: `${TARGET}/a.ts` }, agentId: AGENT, isReadOnly: true, approver: 'person', tool_use_id: 't4' } as never)
     expect(e.decision).toBe('ask')
+    // An organization ceiling on the question: the engine sets it on every verdict (a hook's own
+    // ceiling is dropped, T325 14912-14916), so the kit cannot fake core's own; permit() covers that.
+    coreAnswer = ask(`${TARGET}/a.ts`)
+    const f = await $.tool.check({ tool: 'Read', input: { file_path: `${TARGET}/a.ts` }, agentId: AGENT, isReadOnly: true, approver: 'person', ceiling: 'ask', tool_use_id: 't5' } as never)
+    expect(f.decision).toBe('ask')
   })
   test('tool.check retries do not count calls', async ($, on) => {
     const w = world(on, live())

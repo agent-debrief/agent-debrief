@@ -104,7 +104,7 @@ agent-debrief/
 
 - 하는 일: gitleaks 로 기록 전체 비밀 검사 → Claude Code CLI 설치 → `node scripts/check-plugin.mjs` (조건 1·2, `tsc` 는 건너뜀).
 - Actions 는 커밋 SHA 로 고정했다. `gh api repos/<owner>/<repo>/releases/latest` 로 태그를, `gh api repos/<owner>/<repo>/git/ref/tags/<tag>` 로 SHA 를 얻었고, 두 태그 모두 `object.type` 이 `commit` 이었다 (주석 태그가 아니므로 이 SHA 가 커밋이다): `actions/checkout` v7.0.1 (2026-07-20), `actions/setup-node` v7.1.0 (2026-10-08). `dependabot.yml` 이 갱신 PR 을 연다. gitleaks 는 Action 대신 릴리스 파일을 받아 SHA-256 을 맞춘 뒤 돌린다 (v8.30.1, 2026-03-21. 해시는 그 릴리스의 `gitleaks_8.30.1_checksums.txt` 를 `gh release download` 로 받아 읽음).
-- Claude Code CLI 는 `2.1.318` 로 고정한다 (관문을 돌린 버전, `src/config.ts` 의 `VERIFIED_VERSIONS`). 로그인 없이 `plugin validate`·`plugin test` 가 도는 것을 빈 설정 폴더로 확인했다.
+- Claude Code CLI 는 `2.1.325` 로 고정한다 (관문을 돌린 버전 중 가장 새것, `src/config.ts` 의 `VERIFIED_VERSIONS`. 2026-11-16 전에는 2.1.318). 로그인 없이 `plugin validate`·`plugin test` 가 도는 것을 빈 설정 폴더로 확인했다.
 - README 의 `CLAUDE_CODE_PLUGIN_DIRS` (모든 세션에 플러그인 불러오기) 근거: 플러그인 작성 스킬 `reference.md` 72행 (R 72, 2.1.318). 플랫폼의 경로 목록 구분자로 나눈 절대 경로, 프로세스 환경이나 `~/.claude/settings.json` 의 `env` 칸 (프로젝트 설정은 안 됨). 실제 세션에서는 사람 확인 (조건 17) 때 확인한다 (G9 는 그 변수를 비우고 `--plugin-dir` 로 돈다).
 - **러너는 Windows 다.** 시험의 합성 경로가 Windows 모양 (`C:/work/...`) 인데, Linux 에서는 엔진이 그 경로를 상대 경로로 보고 현재 폴더를 앞에 붙인 뒤 `fs.stat` 훅에 넘긴다 (2026-11-09, WSL Ubuntu 22.04, 2.1.318·2.1.319 모두: `/tmp/…/repo/C:/work/answerer/src/a.ts`). 그래서 Linux 에서는 232개 중 29개가 실패한다. 플러그인 잘못이 아니라 시험 자료의 모양 때문이다.
 - Linux 에서 Linux 경로로는 가드가 맞게 동작함을 한 번 확인했다 (같은 날, 임시 시험 하나): 대상 `/home/u/answerer` 안은 허락, 폴더 밖·`..`·`.env`·폴더 밖으로 가는 링크·상대 경로는 거절, `stat` 은 폴더 안 철자에만. 이 시험은 저장소에 두지 않았다 (Windows 에서는 같은 이유로 POSIX 경로가 바뀐다). G9 와 사람 확인은 Windows 에서 돈다. Linux·macOS 에서의 실제 세션 동작은 **미확인** 이다.

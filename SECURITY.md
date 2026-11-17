@@ -18,7 +18,9 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
 - **Where your data goes.** The ledger is a local file in your Claude Code configuration
   folder. When you run `/debrief`, the refuter is an ordinary Claude Code subagent: like any
   agent, the messages it reviews and the files it reads are sent to the model provider your
-  Claude Code session uses. Nothing is sent anywhere else. (Desktop notifications go
+  Claude Code session uses. The plugin sends nothing anywhere else. (Claude Code 2.1.325 documents that
+  another installed plugin can read, change or redirect those requests; see the list of what
+  other plugins can do below.) (Desktop notifications go
   through Claude Code's notification setting, including any notification hooks you set
   up yourself; they carry counts only.)
 - **Stores messages, not files.** The ledger keeps the messages sessions send each other
@@ -51,7 +53,7 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   review whose folder or messages changed since then is refused. The panel shows each
   folder's real location (after following links). The plugin ignores the command when
   another plugin runs it, and Claude cannot run it through its Skill tool (Claude Code
-  refused this in gate G7). It also ignores the command from `claude -p` or the Agent SDK,
+  refused this in gate G7, on 2.1.318; not re-checked on 2.1.325). It also ignores the command from `claude -p` or the Agent SDK,
   because Claude can start those from a shell; there is no setting that turns this on. On a
   Claude Code version this plugin was not checked against, `/debrief run` stops and asks you to type
   `/debrief run anyway`. A review is refused when the folder is a drive root, a folder of
@@ -78,7 +80,7 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   replaced by one fixed line, whichever way it arrived (except lines you typed and messages
   from other sessions already matched as such; the transcript file may still keep a tool's
   structured record), and during a review window Claude's
-  tools for pulling queued events and task results (`Poll`, `FetchInboxMessage`, `GetTask`)
+  tools for pulling queued events and task results (`Poll`, `Yield`, `FetchInboxMessage`, `GetTask`)
   are refused (a list of agents keeps its other rows; only the refuter's row is removed). The briefing, the folder names and the reasons a review was refused are drawn
   in a panel, not in the conversation; the `/debrief` text your main conversation can read
   holds counts only. (Other installed plugins can read the values the panel draws from.
@@ -164,7 +166,7 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   that is only written in a message is checked by its spelling and never looked up unless it
   is inside the answering folder.
 - Claude Code resolved Windows junctions when the plugin asked for a path's real location
-  (gate G8, Claude Code 2.1.318). On a version it was not checked against, `/debrief run`
+  (gate G8, Claude Code 2.1.318; measured again on 2.1.325). On a version it was not checked against, `/debrief run`
   asks you to confirm first.
 - While a review is running or has just finished, a message another session sends you
   arrives only if it reaches your conversation exactly as the plugin received it. That held
@@ -192,7 +194,7 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   hand-off check fails, it drops every subagent's hand-off. Each case is shown in the status
   line or as a dropped-prompt line.
 - The plugin recognises the refuter's hand-off and the "not granted yet" prompt by the way
-  Claude Code 2.1.318 words them. If a later version words the prompt differently, the
+  Claude Code 2.1.318 and 2.1.325 word them. If a later version words the prompt differently, the
   plugin stops answering it and you are asked as usual. On a version it was not checked
   against, `/debrief run` asks you to confirm with `/debrief run anyway`, and during a review
   window hand-offs in an unknown framing are dropped; outside that window an unknown framing
@@ -207,7 +209,9 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   folders, the paths a refuter read, and recent messages from other sessions, up to 4,000
   characters each), see the content of every file the refuter reads
   (through their own `tool.call` hooks) and hear the refuter's whole answer (through
-  `turn.complete`). This plugin cannot prevent that. Review the plugins
+  `turn.complete`). Claude Code 2.1.325 documents that they can also read, rewrite or redirect every
+  request Claude Code sends to the model (`http.fetch`), including the refuter's prompt and
+  the files it read. This plugin cannot prevent that. Review the plugins
   you install.
 - A fork can reuse this plugin's name. Install from this repository at a release tag, and
   run `claude plugin validate` on what you installed to see the hooks and calls it uses.

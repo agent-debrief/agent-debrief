@@ -36,6 +36,8 @@ export function permit(f: CallFacts, core: Core): 'allow' | null {
   if (f.ceiling !== undefined) return null
   if (f.approver !== 'person') return null
   if (core.decision !== 'ask') return null
+  // From 2.1.325 core's verdict may carry the ceiling its own check found even when the question has none.
+  if (core.ceiling !== undefined) return null
   if (core.rule || core.setting || core.hook || core.plugin) return null
   const reason = core.reason
   if (typeof reason !== 'string' || !reason.startsWith(PREFIX) || !reason.endsWith(SUFFIX)) return null

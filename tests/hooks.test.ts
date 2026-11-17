@@ -216,6 +216,13 @@ describe('condition 8b: refuter reports', () => {
     const r = await $.tool.call({ tool: 'Poll' } as never)
     expect(typeof r.deny).toBe('string')
   })
+
+  test('the main conversation\'s Yield (Poll\'s 2.1.325 counterpart) is refused during the window', async ($, on) => {
+    world(on, { state: { reviews: runningReview(NOW) }, agents: [refuterInfo()] })
+    on('tool.call', () => ({ result: {} as never }))
+    const r = await $.tool.call({ tool: 'Yield' } as never)
+    expect(typeof r.deny).toBe('string')
+  })
 })
 
 describe('condition 14a: command text holds no ledger words', () => {

@@ -29,8 +29,9 @@ and the refuter is an ordinary Claude Code subagent.
 
 ## Requirements
 
-- Claude Code **2.1.318**. That is the version the runtime gates were run on. On any other
-  version, `/debrief run` stops and asks you to type `/debrief run anyway`.
+- Claude Code **2.1.318** or **2.1.325**. The runtime gates were run on 2.1.318; on 2.1.325 the
+  evaluation, the end-to-end gate and the link checks were run again, and the rest was not
+  (`docs/gates.md`). On any other version, `/debrief run` stops and asks you to type `/debrief run anyway`.
 - The plugin must be loaded in **every** session that takes part, the one that asks and the one
   that answers. A session without it records nothing.
 

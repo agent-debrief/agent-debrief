@@ -3,7 +3,7 @@
 export const ACCEPT_SDK_ORIGIN = false
 
 /** Claude Code versions the gates were run on (DESIGN.md §③ "시험한 엔진 버전"). */
-export const VERIFIED_VERSIONS: readonly string[] = ['2.1.318']
+export const VERIFIED_VERSIONS: readonly string[] = ['2.1.318', '2.1.325']
 
 export const PLUGIN = 'agent-debrief'
 export const BRIEF_PANE = 'debrief-brief'

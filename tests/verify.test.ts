@@ -34,6 +34,7 @@ describe('condition 8a: permit', () => {
       [{}, { reason: 'x ' + ASK(`${T}/src/a.ts`) }],
       [{}, { reason: ASK(`${T}/src/a.ts`) + ' y' }],
       [{ ceiling: 'ask' }, {}],
+      [{}, { ceiling: 'ask' }],
       [{ isReadOnly: false }, {}],
       [{ isRefuter: false }, {}],
       [{ tool: 'SubagentHandback' }, {}],

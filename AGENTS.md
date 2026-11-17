@@ -31,7 +31,10 @@ review round; trials and results in `docs/gates.md` "평가 시험 실측"). `te
 test copies for gate G9. Gate G9 ran on 2026-11-13 with 2.1.318 (five runs; all three send-blocking layers hold;
 no design change; results in `docs/gates.md` "G9 결과"). The human check (condition 17) ran on 2026-11-16 and
 found that the map drew a SendMessage reply a second time as a request; fixed in `src/brief/views.ts` (DESIGN.md
-round 28, `tests/map.test.ts`, 253 tests). Next: the person confirms condition 17 on the fixed map.
+round 28, `tests/map.test.ts`, 253 tests). The person confirmed condition 17 the same day. Claude Code 2.1.325 was re-verified on 2026-11-16
+(tests, tsc, evaluation, G9, junctions; three fixes from the type diff; DESIGN.md round 29; 257 tests;
+G1–G5, G6 (a), G6 (c) beyond Read, G7 and the rest of G8 not re-run on 2.1.325) and added to
+`VERIFIED_VERSIONS`. Next: the remaining unverified items, cleanup, then the publishing steps in STRUCTURE.md.
 
 ## How to work here
 

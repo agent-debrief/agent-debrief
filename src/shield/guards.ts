@@ -124,7 +124,8 @@ export async function onSessionReceive($: $, e: { text: string; agentId?: string
 
 // ---- tool.call of every loop that is not a live refuter ----
 
-const PULL = new Set(['Poll', 'FetchInboxMessage', 'GetTask'])
+// `Yield` (2.1.325) hands back the same pending event envelopes as `Poll` (same result shape in the tool types).
+const PULL = new Set(['Poll', 'Yield', 'FetchInboxMessage', 'GetTask'])
 
 /** Returns a refusal, or null to go on. `who` is the caller's kind (main or other). */
 export async function shieldToolCall($: $, e: Rec & { tool: unknown }): Promise<string | null> {

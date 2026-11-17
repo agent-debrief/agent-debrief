@@ -28,8 +28,9 @@ if (!report.success) fail('claude plugin validate reported errors')
 
 const hooksEntry = (report.contents ?? []).find(c => c.type === 'hooks')
 const notes = hooksEntry?.notes ?? []
-const line = prefix => notes.find(n => n.includes(prefix)) ?? ''
-const after = (text, label) => text.slice(text.indexOf(label) + label.length)
+// A long list can be split over several notes (2.1.325 splits the calls list in two): read them all.
+const line = prefix => notes.filter(n => n.includes(prefix)).map(n => n.slice(n.indexOf(prefix))).join(' ')
+const after = (text, label) => text.split(label).join(' ')
 
 const hooked = new Set([...after(line(' hooks: '), ' hooks: ').replace(/\{[^}]*\}/g, '').matchAll(/([a-z]+\.[a-z]+)/g)].map(m => m[1]))
 const same = (a, b) => a.size === b.size && [...a].every(x => b.has(x))

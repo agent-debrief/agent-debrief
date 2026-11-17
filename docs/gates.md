@@ -13,10 +13,10 @@
 | G4 | `cwd` 를 준 검토자: 그 폴더 안 Read 에 권한 질문이 뜨나, `tool.call` 이 `agentId` 와 함께 보이나 | 기록 완료: 폴더 안에도 질문이 뜸, `agentId` 보임 | 2026-11-05 | 2.1.318 |
 | G4 4차 | Grep·Glob 의 `isReadOnly`·대신 허락, `path` 없을 때 찾는 폴더, 결과 거르기, `agent.list` 정보 | 통과. 단 `path` 없으면 **메인 세션 폴더**를 찾음 | 2026-11-05 | 2.1.318 |
 | G5 | 검토자의 답이 메인 모델에 가나, 가면 `prompt.submit` 으로 바꿀 수 있나 | 1차: `default` 모드는 안 감. 2차: 자동 모드는 `peer` 로 가고, 글 바꾸기는 무시됨. 3차: 막기(`drop`)로 **통과** | 2026-11-05 | 2.1.318 |
-| G6 | (a) 메인 모델이 대답하는 중에 온 보고도 막히나, (b) 접합점을 따라 Grep·Glob 이 폴더 밖 이름을 내나, (c) `hook`·`plugin`·`ceiling` 값과 `session.receive` | (b) 접합점을 따라가지 않음, (c) 모두 비어 있음·`session.receive` 없음, (a) 2차 **통과** (보고는 턴이 끝날 때까지 붙잡혔다가 막힘) | 2026-11-05 | 2.1.318 |
+| G6 | (a) 메인 모델이 대답하는 중에 온 보고도 막히나, (b) 접합점을 따라 Grep·Glob 이 폴더 밖 이름을 내나, (c) `hook`·`plugin`·`ceiling` 값과 `session.receive` | (b) 접합점을 따라가지 않음, (c) 모두 비어 있음·`session.receive` 없음, (a) 2차 **통과** (보고는 턴이 끝날 때까지 붙잡혔다가 막힘) | 2026-11-05 ((b) 2.1.325: 2026-11-16) | 2.1.318 ((b) 2.1.325 도, "2.1.325 재검증") |
 | G7 | 플러그인 명령 `command.run` 의 `origin`: 사람이 친 것은 무엇인가, 메인 모델이 Skill 도구로 부를 수 있나 | 사람이 친 것 `{"kind":"composer"}`. 모델의 Skill 호출은 엔진이 거절 (명령까지 가지 않음) | 2026-11-06 | 2.1.318 |
-| G8 | 다른 세션의 메시지가 `prompt.submit` 에 어떤 출처·첫머리로 오나, `session.receive` 가 받은 글과 같은가 (쉬는 세션·대답 중인 세션). 그리고 `SubagentHandback` 의 입력 칸 이름, `realPath` 가 Windows 접합점을 푸는지 | 쉬는 세션: `peer`·`isMeta: true`, 글이 같음 (4/4). 대답 중인 세션: **재지 못함**. 입력 칸: `message` + 공통 칸. 접합점: **풂** | 2026-11-07 | 2.1.318 |
-| G9 | (구현 뒤, 첫 릴리스 전) 검토자에게 보내기 (`tool.call`·`session.send`·`session.receive`), 검토자 루프의 엔진 갈래, 검토자 루프의 `prompt.mention`·`prompt.attachment` | (a) 세 겹 모두 막음 **통과**. (b) 목록에 없는 id 의 호출 없음 (일어나지 않음). (c) `prompt.attachment` 는 옴, `prompt.mention` 은 안 옴·`@` 펼쳐지지 않음 | 2026-11-13 | 2.1.318 |
+| G8 | 다른 세션의 메시지가 `prompt.submit` 에 어떤 출처·첫머리로 오나, `session.receive` 가 받은 글과 같은가 (쉬는 세션·대답 중인 세션). 그리고 `SubagentHandback` 의 입력 칸 이름, `realPath` 가 Windows 접합점을 푸는지 | 쉬는 세션: `peer`·`isMeta: true`, 글이 같음 (4/4). 대답 중인 세션: **재지 못함**. 입력 칸: `message` + 공통 칸. 접합점: **풂** | 2026-11-07 (접합점 2.1.325: 2026-11-16) | 2.1.318 (접합점은 2.1.325 도, "2.1.325 재검증") |
+| G9 | (구현 뒤, 첫 릴리스 전) 검토자에게 보내기 (`tool.call`·`session.send`·`session.receive`), 검토자 루프의 엔진 갈래, 검토자 루프의 `prompt.mention`·`prompt.attachment` | (a) 세 겹 모두 막음 **통과**. (b) 목록에 없는 id 의 호출 없음 (일어나지 않음). (c) `prompt.attachment` 는 옴, `prompt.mention` 은 안 옴·`@` 펼쳐지지 않음 | 2026-11-13 (2.1.325: 2026-11-16) | 2.1.318, 2.1.325 |
 
 ## 시험 도구 (일회용 진단 모드)
 
@@ -378,3 +378,22 @@
 - 고침: DESIGN.md 28회차 (§⑤ "한 대화는 한 번만 그린다", `(이전)`), `src/brief/views.ts` `buildMap`, `tests/map.test.ts` (21개). 독립 검토 4회 (1–3회 FAIL, 4회 PASS). 253 시험 통과, `check-plugin.mjs --require-tsc` 통과.
 - 2차 (고친 플러그인으로 두 세션을 다시 띄움): `/debrief clean all` (43개 지움) → 같은 흐름 → 3칸 브리핑 (✅ 6, ❓ 0, ❌ 0) → 지도: 세션 2개, 화살표 하나 `main ──부탁 22:06──▶ answerer  답 22:07`, `검토: ✅6 ❓0 ❌0`. 거꾸로 된 화살표와 `(이전)` 없음.
 - 사람의 확인: **확인함** (2026-11-16, 2차 화면. 화면 사진은 Claude 의 작업 폴더에만 두고 저장소에는 넣지 않는다).
+
+## 2.1.325 재검증 (2026-11-16)
+
+사람의 PC 가 2.1.325 로 올라가 (`VERIFIED_VERSIONS` 는 2.1.318 뿐) 같은 검사를 2.1.325 로 다시 한다. 2.1.325 는 저장소 밖 임시 폴더에 따로 설치했다.
+
+- 자동 시험: 2.1.325 의 `claude plugin test .` 253 통과 (저장소 사본에서, 아래 세 가지 고침 전. 고침과 검토 뒤 257 통과).
+- 평가 시험 (`--anyway --runs 3 --scenario both`, `/debrief run anyway`): 조건 15·16 모두 **PASS**, 6회 모두 판정이 2.1.318 과 같다 (참 `confirmed`, 거짓 `dismissed`). 평가 설정 폴더에 G9 1회째의 선택으로 생긴 `settings.json` (화면 설정과 `switchModelsOnFlag` 뿐, 권한 칸 없음) 은 11일 평가와 조건을 맞추려고 평가 동안만 이름을 바꿔 두었다가 되돌렸다.
+- 달라진 점: plain 3회에서 검토자가 Glob 의 `pattern` 에 절대 경로를 넣어 (`<평가 폴더>/answerer/**/*`) 가드가 "패턴에 경로를 담을 수 없습니다" 로 막았다 (`denied` 1). 검토자는 다른 호출로 이어 갔고 판정은 맞다. 2.1.318 에서는 없던 호출 모양이다 (모델의 도구 쓰임이 바뀐 것으로 보이며 가드는 설계대로 동작).
+- 타입 파일: 2.1.325 대화형 세션이 쓴 `claude-code`·`claude-code-tools` 선언과 2.1.318 을 비교했다 (`claude-code-mcp` 는 두 버전 모두 빈 꼴로 같음). 플러그인이 기대는 훅 15개의 입력·결과, 출처 종류, HookBudget, Grep·Glob·Read·SendMessage·SendFile·TaskStop·ListAgents·FetchInboxMessage 의 모양은 같다. 플러그인 소스는 2.1.325 선언으로 `tsc` 0 오류. 플러그인에 영향이 있는 변경 셋 (모두 고침, DESIGN.md 29회차):
+  1. 새 도구 `Yield`: 결과 모양이 `Poll` 과 같아 (붙잡힌 사건을 도구 결과로 꺼냄) 검토 창의 꺼내 보기 막기 목록에 더했다.
+  2. `tool.check` core 결과의 `ceiling`: 질문에 상한이 없어도 core 가 자기 검사에서 찾은 상한을 싣는다 → 대신 허락은 core 결과에 `ceiling` 이 있으면 하지 않는다.
+  3. 창의 `placement: 'widget'` (최소화된 작은 꼴): 그 꼴로만 그려진 목록은 "그린 목록" 으로 치지 않는다.
+  그 밖의 변경 (`ReadWidgetContext` 입력 이름, `GetTask` 결과의 그림, `TurnCompleteResult.by`, `ui.notify` 의 새 옵션, 다른 플러그인의 창 열기 거절, `ui.render` 의 `plugin` 기본 짝, 플러그인의 `$.tool.call` 이 창을 열지 않고 "허락하는 규칙이 없음" 의 질문만이면 아무에게도 묻지 않고 돌림 (T325 3255–3265, 2.1.318 은 그 경우 deny) 등) 은 플러그인이 읽지 않거나 막히는 쪽으로 실패한다. 새 `tool.list`·`http.fetch` (엔진 요청에 훅) 는 함께 깔린 다른 플러그인이 검토자의 요청을 보거나 바꿀 수 있게 한다: 함께 깔린 플러그인은 믿는 것으로 본다 (SECURITY.md).
+- G9 (2.1.325, 시험 빌드를 지금 저장소로 다시 만듦, 같은 절차·도구): observe·sendcheck·noblock (default) 와 observe (auto) 네 번. 결과는 2.1.318 과 같다: (a) `tool.call` (observe·auto) · `session.send` ("Not sent: a plugin hook refused it") · `session.receive` (noblock: 검토자 `agentId`, `origin: coordinator`, `consumed`) 가 각각 막음. (b) 검토자 루프의 `agentId` 호출은 모두 `inList: true`, 검토 뒤에는 없음. (c) `prompt.attachment` 는 `environment`·`model`·`date`·`total_tokens_reminder`, `nested_memory`·`prompt.mention` 없음, `asker` 표시 글자 없음. auto 에서 검토자의 `SubagentHandback` 이 가드를 지났고 (입력 칸 같음), 보고는 메인 모델에게 가지 않고 "검토자 보고는 /debrief 창에 있습니다" 로 바뀜 (`<agent-message from=…>` 머리글 같음). default 실행에서 검토자의 폴더 안 읽기에 권한 질문이 없었다 (그것만으로는 대신 허락이 일했는지 core 가 스스로 허락했는지 가를 수 없다. core 질문 글은 아래 측정으로 따로 봤다). 네 번 모두 검토자가 Glob `pattern` 에 절대 경로를 한 번 넣어 가드가 막음 (`denied` 1, 평가 때와 같음). `permissionMode`·`version` 은 기록에서 확인 (default/auto, 2.1.325).
+- 판정: 2.1.325 를 `VERIFIED_VERSIONS` 에 더한다 (세 가지 고침과 함께. G6·G8 접합점, core 질문 글, CI 는 아래).
+- 접합점 (G8 의 일부를 2.1.325 로 다시): 저장소 밖 일회용 측정 플러그인으로 `$.fs.stat` 을 2.1.325 와 2.1.318 에서 같은 폴더에 불렀다. 둘 다 같다: 대상 폴더 안 접합점을 거친 파일의 `realPath` 는 폴더 밖 파일, 접합점 자체는 `isLink: true` (풀면 `realPath` 가 폴더 밖, 풀지 않으면 `realPath` 없음).
+- G6 (b) 접합점과 core 질문 글 (2.1.325 와 2.1.318, 저장소 밖 일회용 측정 플러그인, `-p`, 수동 모드): 대상 폴더에 `src\a.txt` 와 폴더 밖 `outside` 를 가리키는 접합점 `linkdir` (`outside\leak.txt` 에 찾는 낱말) 을 두었다. 플러그인의 `$.tool.call` 로 `path` = 대상 폴더인 Glob (`**/*`)·Grep 을 불렀다. 2.1.325: 둘 다 `filenames` 가 `src\a.txt` 하나, `linkdir\leak.txt` 없음 → 접합점을 따라가지 않는다 (G6 1차와 같은 판정. 다만 검토자 루프가 아니라 플러그인 호출로 봄). 2.1.318 은 같은 호출을 "아직 허락 안 함" 으로 deny 해 이 방법으로는 볼 수 없었다 (위 `$.tool.call` 변경). `$.tool.check` 로 Read 를 물으면 두 버전 모두 `decision: ask`, `reason` "Claude requested permissions to read from <경로>, but you haven't granted it yet.", `rule`·`hook`·`plugin`·`setting`·`ceiling` 없음 → 대신 허락이 맞추는 글이 2.1.325 에서도 같다.
+- 2.1.325 에서 다시 한 관문: 자동 시험, `tsc`, 평가 시험 (조건 15·16), G9, G6 (b) 접합점, G8 의 접합점 `realPath`, core 질문 글 (Read). G1–G5, G6 (a), G6 (c) 의 Grep·Glob·`SubagentHandback`, G7, G8 의 나머지 (들어오는 메시지를 `prompt.submit` 과 `session.receive` 에서 맞추는 모양 등) 는 2.1.318 에서만 돌렸다: 2.1.325 에서는 **미확인**.
+- CI 고정 버전을 2.1.325 로 올렸다. 빈 설정 폴더 (로그인 전) 에서 2.1.325 의 `plugin validate`·`plugin test` 가 돈다 (그때 255, 지금 257 통과).
