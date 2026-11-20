@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Review } from '../../types'
 import { canon, isForbidden, isWindowsPath, patternProblem, relSegments, spellingProblem, within } from './paths'
 import { isFull, mem, persist } from './state'
+import { label, t, tf } from '../i18n'
 
 type $ = EngineInterface
 type Input = Record<string, unknown> & { tool: unknown }
@@ -94,26 +95,26 @@ export async function checkPath(target: string, p: unknown, allowEqual: boolean,
 /** The input checks shared by tool.call and tool.check. `fill` adds `path: target` (tool.call only). */
 export async function judgeInput(review: Review, e: Input, stat: Stat, fill: boolean): Promise<Verdict> {
   const tool = String(e.tool)
-  if (tool !== 'Read' && tool !== 'Grep' && tool !== 'Glob') return deny('도구', 'agent-debrief: 검토자는 이 도구를 쓸 수 없습니다')
-  if (!fieldsOk(tool, e)) return deny('입력 칸', 'agent-debrief: 허용되지 않은 입력 칸이 있습니다')
+  if (tool !== 'Read' && tool !== 'Grep' && tool !== 'Glob') return deny('도구', t('badTool'))
+  if (!fieldsOk(tool, e)) return deny('입력 칸', t('badField'))
   if (tool === 'Read') {
     const c = await checkPath(review.target, e.file_path, false, stat)
-    if (!c.ok) return deny(c.word, `agent-debrief: 대상 폴더 밖이거나 읽을 수 없는 경로입니다 (${c.word})`)
+    if (!c.ok) return deny(c.word, tf('outsideRead', label(c.word)))
     return { ok: true, input: e, real: c.real }
   }
   for (const k of ['pattern', 'glob', 'type'] as const) {
     const v = e[k]
-    if (typeof v === 'string' && v.startsWith('-')) return deny('패턴', 'agent-debrief: - 로 시작하는 패턴은 쓸 수 없습니다')
+    if (typeof v === 'string' && v.startsWith('-')) return deny('패턴', t('dashPattern'))
   }
-  if (tool === 'Glob' ? patternProblem(e.pattern) : patternProblem(e.glob)) return deny('패턴', 'agent-debrief: 패턴에 경로를 담을 수 없습니다')
-  if (tool === 'Grep' && typeof e.pattern !== 'string') return deny('패턴', 'agent-debrief: 패턴이 없습니다')
+  if (tool === 'Glob' ? patternProblem(e.pattern) : patternProblem(e.glob)) return deny('패턴', t('pathInPattern'))
+  if (tool === 'Grep' && typeof e.pattern !== 'string') return deny('패턴', t('noPattern'))
   let input = e
   if (e.path === undefined) {
-    if (!fill) return deny('폴더 밖', 'agent-debrief: path 가 없습니다')
+    if (!fill) return deny('폴더 밖', t('noPath'))
     input = { ...e, path: review.target }
   }
   const c = await checkPath(review.target, input.path, true, stat)
-  if (!c.ok) return deny(c.word, `agent-debrief: 대상 폴더 밖이거나 찾을 수 없는 경로입니다 (${c.word})`)
+  if (!c.ok) return deny(c.word, tf('outsideFind', label(c.word)))
   return { ok: true, input, real: c.real }
 }
 

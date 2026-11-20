@@ -28,12 +28,13 @@
 ```
 agent-debrief/
 ├─ .claude-plugin/
-│  ├─ plugin.json            플러그인 이름·버전·설명·types 경로
+│  ├─ plugin.json            플러그인 이름·버전·설명·types 경로·`language` 옵션 (en·ko)
 │  └─ marketplace.json       한 줄 설치용 (/plugin install agent-debrief --marketplace <owner>/<repo>)
 ├─ hooks/
 │  ├─ hooks.json             {"modules": ["./register.tsx"]}
 │  └─ register.tsx           진입점. 아래 src/ 를 연결만 한다
 ├─ src/                      기능별로 나눈 로직
+│  ├─ i18n.ts                보이는 말 (영어 기본, `language` 가 `ko` 면 한국어) 과 저장 코드의 라벨
 │  ├─ collect/               기록: session.send(보낼 때), session.receive(받을 때, `inbound`)
 │  ├─ ledger/                기록부: $.store 저장 형식, 가림 처리, 보관·상한, 묶음 계산
 │  ├─ verify/                반박 검토: 검토자 등록·실행, 검토자 알아보기(agent.list), 경로 가드(tool.call), 대신 허락(tool.check), 결과 검사

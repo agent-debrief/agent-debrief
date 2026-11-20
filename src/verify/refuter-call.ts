@@ -8,13 +8,14 @@ import { identify } from './identity'
 import { canon, isWindowsPath } from './paths'
 import { type Core, permit } from './permit'
 import { isFull, mem, persist } from './state'
+import { t } from '../i18n'
 
 type $ = EngineInterface
 type Input = Record<string, unknown> & { tool: unknown }
 type Next = (e: never) => Promise<ToolCallResult>
 
-const ENDED = 'agent-debrief: 검토가 끝났습니다'
-const UNSURE = 'agent-debrief: 하위 에이전트를 확인하지 못해 막았습니다'
+const ENDED = (): string => t('reviewEnded')
+const UNSURE = (): string => t('subagentUnknown')
 
 function refuse($: $, rid: string, word: GuardWord, text: string): ToolCallResult {
   noteDenied($, rid, word)
@@ -26,15 +27,15 @@ const asRecord = (v: unknown): Record<string, unknown> => (typeof v === 'object'
 /** A refuter call at tool.call. `next` is the chain beneath. */
 export async function refuterToolCall($: $, e: Input, next: Next, rid: string): Promise<ToolCallResult> {
   const r = mem.reviews[rid]
-  if (!r || !isFull(r)) return { deny: ENDED }
+  if (!r || !isFull(r)) return { deny: ENDED() }
   const review: Review = r
   const tool = String(e.tool)
   if (tool === 'SubagentHandback') {
-    return fieldsOk('SubagentHandback', e) ? next(e as never) : refuse($, rid, '입력 칸', 'agent-debrief: 허용되지 않은 입력 칸이 있습니다')
+    return fieldsOk('SubagentHandback', e) ? next(e as never) : refuse($, rid, '입력 칸', t('badField'))
   }
-  if (tool !== 'Read' && tool !== 'Grep' && tool !== 'Glob') return refuse($, rid, '도구', 'agent-debrief: 검토자는 이 도구를 쓸 수 없습니다')
+  if (tool !== 'Read' && tool !== 'Grep' && tool !== 'Glob') return refuse($, rid, '도구', t('badTool'))
   const now = await $.clock.now()
-  if (review.calls >= LIMIT_CALLS || now - review.startedAt > LIMIT_MS) return refuse($, rid, '상한', 'agent-debrief: 검토 상한 도달')
+  if (review.calls >= LIMIT_CALLS || now - review.startedAt > LIMIT_MS) return refuse($, rid, '상한', t('limitReached'))
   review.calls += 1
   void persist($, ['reviews'])
 
@@ -48,7 +49,7 @@ export async function refuterToolCall($: $, e: Input, next: Next, rid: string): 
     if (ran.deny !== undefined) return ran
     // The path is stat-ed again after the read and must still land on the very real path the guard checked.
     const after = await stat(String(v.input.file_path))
-    if (after === null || canon(after, win) !== v.real) return refuse($, rid, '링크', 'agent-debrief: 읽는 동안 경로가 바뀌었습니다')
+    if (after === null || canon(after, win) !== v.real) return refuse($, rid, '링크', t('pathChanged'))
     noteRead($, rid, review.target, [after, String(v.input.file_path)])
     return ran
   }
@@ -57,13 +58,13 @@ export async function refuterToolCall($: $, e: Input, next: Next, rid: string): 
     const sent = { ...v.input, output_mode: 'files_with_matches', head_limit: 0, offset: 0 }
     const ran = await next(sent as never)
     if (ran.deny !== undefined) return ran
-    if (ran.isError) return refuse($, rid, '검색 실패', 'agent-debrief: 검색이 실패했습니다')
+    if (ran.isError) return refuse($, rid, '검색 실패', t('searchFailed'))
     const res = asRecord(ran.result)
-    if (res.timedOut === true) return refuse($, rid, '검색 실패', 'agent-debrief: 검색 시간이 넘었습니다. 범위를 좁히세요')
+    if (res.timedOut === true) return refuse($, rid, '검색 실패', t('searchTimedOut'))
     const names = Array.isArray(res.filenames) ? res.filenames : []
     const window = { limit: typeof e.head_limit === 'number' ? e.head_limit : undefined, offset: typeof e.offset === 'number' ? e.offset : undefined }
     const f = await filterNames(review.target, names, stat, window)
-    if (!f.ok) return refuse($, rid, f.word, 'agent-debrief: 결과가 너무 많습니다. 범위를 좁히세요')
+    if (!f.ok) return refuse($, rid, f.word, t('tooMany'))
     noteRead($, rid, review.target, f.names)
     const result: Record<string, unknown> = { mode: 'files_with_matches', filenames: f.names, numFiles: f.names.length }
     if (f.cut) result.appliedLimit = 100
@@ -73,20 +74,20 @@ export async function refuterToolCall($: $, e: Input, next: Next, rid: string): 
   // Glob
   const ran = await next(v.input as never)
   if (ran.deny !== undefined) return ran
-  if (ran.isError) return refuse($, rid, '검색 실패', 'agent-debrief: 검색이 실패했습니다')
+  if (ran.isError) return refuse($, rid, '검색 실패', t('searchFailed'))
   const res = asRecord(ran.result)
-  if (res.truncated === true) return refuse($, rid, '결과 많음', 'agent-debrief: 결과가 100개를 넘습니다. 범위를 좁히세요')
-  if (res.timedOut === true || res.countIsComplete === false) return refuse($, rid, '검색 실패', 'agent-debrief: 검색이 끝나지 않았습니다. 범위를 좁히세요')
+  if (res.truncated === true) return refuse($, rid, '결과 많음', t('over100'))
+  if (res.timedOut === true || res.countIsComplete === false) return refuse($, rid, '검색 실패', t('searchUnfinished'))
   const names = Array.isArray(res.filenames) ? res.filenames : []
   const f = await filterNames(review.target, names, stat, {})
-  if (!f.ok) return refuse($, rid, f.word, 'agent-debrief: 결과가 너무 많습니다. 범위를 좁히세요')
+  if (!f.ok) return refuse($, rid, f.word, t('tooMany'))
   // Glob only lists names: they are not "read" and cannot be cited as evidence.
   const result = { filenames: f.names, numFiles: f.names.length, truncated: false, durationMs: typeof res.durationMs === 'number' ? res.durationMs : 0 }
   return { result } as unknown as ToolCallResult
 }
 
 /** The words for a call refused because its loop is an ended or unplaceable refuter. */
-export const refusalText = (kind: 'refuter-ended' | 'unknown') => (kind === 'refuter-ended' ? ENDED : UNSURE)
+export const refusalText = (kind: 'refuter-ended' | 'unknown') => (kind === 'refuter-ended' ? ENDED() : UNSURE())
 
 type CheckInput = { tool: string; input: unknown; agentId?: string; ceiling?: unknown; approver?: unknown; isReadOnly?: true }
 type CheckResult = Core
@@ -98,7 +99,7 @@ export async function refuterToolCheck($: $, e: CheckInput, next: (e: CheckInput
   if (who.kind === 'other') return next(e)
   if (who.kind !== 'refuter') return { decision: 'deny', reason: refusalText(who.kind === 'main' ? 'unknown' : who.kind) }
   const r = mem.reviews[who.reviewId]
-  if (!r || !isFull(r)) return { decision: 'deny', reason: ENDED }
+  if (!r || !isFull(r)) return { decision: 'deny', reason: ENDED() }
   const tool = String(e.tool)
   if (tool === 'SubagentHandback') return next(e)
   const input: Input = { ...asRecord(e.input), tool }

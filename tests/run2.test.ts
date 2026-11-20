@@ -3,6 +3,8 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { DAY } from '../src/ledger/entries'
 import { AGENT, ME, PEER, ROOT, TARGET, world, type WorldOptions } from './fixtures/world'
+import { label, t, tf } from '../src/i18n'
+import { lit } from './fixtures/text'
 
 const NOW = 1_000_000
 const env = (t: string) => `<cross-session-message from="x" from-name="peer" from-mode="m"> ${t} </cross-session-message>`
@@ -66,7 +68,7 @@ describe('condition 7: which folders start', () => {
     const { w, spawned } = setup(on, { store: { ...bundle(1, 10, '\\\\.\\pipe\\x'), ...bundle(2, 20, '/afs/x', P2), ...bundle(3, 30, '/net/h/x', P3), ...bundle(4, 40, '/Network/x', P4) } })
     await $.command.run(cmd(''))
     const ui = await $.ui.mount(PANE)
-    expect((await ui.find({ type: 'Text', text: /폴더 모름/ })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(label('폴더 모름')) })) !== undefined).toBe(true)
     await ui.unmount()
     await $.command.run(cmd('run'))
     expect(w.stats.some(p => /pipe|afs|net|Network/.test(p))).toBe(false)
@@ -96,7 +98,7 @@ describe('condition 7: how many start', () => {
     peers.forEach((p, i) => Object.assign(store, bundle(i + 1, 100 * (i + 1), `C:/work/ans${i}`, p)))
     const { spawned } = setup(on, { store })
     const text = await showAndRun($)
-    expect(text).toBe('시작 5개, 거부 0개')
+    expect(text).toBe(tf('runResult', 5, 0))
     expect(spawned.map(s => s.cwd)).toEqual(['C:/work/ans0', 'C:/work/ans1', 'C:/work/ans2', 'C:/work/ans3', 'C:/work/ans4'])
   })
   test('a bundle that appeared after the list was shown does not start', async ($, on) => {
@@ -124,7 +126,7 @@ describe('condition 7: how many start', () => {
     await showAndRun($)
     expect(spawned.length).toBe(1)
     // A running bundle is not in the shown list at all.
-    expect(await showAndRun($)).toBe('시작 0개, 거부 0개')
+    expect(await showAndRun($)).toBe(tf('runResult', 0, 0))
     expect(spawned.length).toBe(1)
     await w.clock.advance(2 * 60_000 + 1)
     await w.clock.settle()
@@ -179,6 +181,6 @@ describe('condition 11: results', () => {
     await w.clock.settle()
     const rev = [...w.store.entries()].find(([k]) => k.startsWith('rev:'))?.[1] as { status: string }
     expect(rev.status).toBe('failed')
-    expect(w.notes.some(n => n.includes('실패'))).toBe(true)
+    expect(w.notes.some(n => n.includes(t('reviewFailed')))).toBe(true)
   })
 })

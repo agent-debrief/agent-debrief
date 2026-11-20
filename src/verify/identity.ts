@@ -6,6 +6,7 @@ import { REV, isLive } from '../ledger/entries'
 import { storeGet } from '../ledger/store'
 import { updateRev } from './state'
 import { addRefuter, checkSession, ensureLoaded, expireStale, isFull, isStarting, loadLedgerIds, mem, persist, writeRef } from './state'
+import { t } from '../i18n'
 
 type $ = EngineInterface
 
@@ -41,7 +42,7 @@ function warnList($: $): void {
   if (listWarned) return
   listWarned = true
   try {
-    $.ui.status('agent-debrief: 에이전트 목록을 읽지 못해 하위 에이전트 호출을 막습니다')
+    $.ui.status(t('listFailed'))
   } catch {
     // best effort
   }

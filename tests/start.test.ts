@@ -10,6 +10,7 @@ import { startReviews, takeResult } from '../src/verify/run'
 import { mem, resetMem, writeRef } from '../src/verify/state'
 import { fakeEngine } from './fixtures/fake-engine'
 import { AGENT, ME, PEER, ROOT, TARGET, refuterInfo, runningReview, world } from './fixtures/world'
+import { tf } from '../src/i18n'
 
 const NOW = 1_000_000
 const fresh = () => {
@@ -132,7 +133,9 @@ describe('conditions 4, 8b, 13 and 14 through the hooks', () => {
     expect((await sending).isDelivered).toBe(true)
     for (let i = 0; i < 20; i++) await w.clock.advance(100)
     expect([...w.store.keys()].filter(k => k.startsWith('msg:')).length).toBe(0)
-    expect(w.statuses.filter(s => s?.includes('기록 실패')).length).toBe(1)
+    // The status line's fixed part, whatever reason it names.
+    const head = tf('recordFailed', '<why>').split('<why>')[0] ?? ''
+    expect(w.statuses.filter(s => s?.startsWith(head)).length).toBe(1)
   })
 
   test('(8b) FetchInboxMessage and GetTask in the window, also from another subagent, are denied', async ($, on) => {

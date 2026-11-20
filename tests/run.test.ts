@@ -3,6 +3,8 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { ACCEPT_SDK_ORIGIN, VERIFIED_VERSIONS } from '../src/config'
 import { AGENT, ME, PEER, ROOT, TARGET, world, type WorldOptions } from './fixtures/world'
+import { t, tf } from '../src/i18n'
+import { withCount } from './fixtures/text'
 
 /** In the ACCEPT_SDK_ORIGIN=true copy the drawn-list checks are skipped by design: these cases hold only in the repository. */
 const DRAWN_RULES = !ACCEPT_SDK_ORIGIN
@@ -50,7 +52,7 @@ describe('condition 7: starting reviews', () => {
     await shown($)
     expect(spawned.length).toBe(0)
     const r = await $.command.run(cmd('run'))
-    expect((r as { text: string }).text).toBe('시작 1개, 거부 0개')
+    expect((r as { text: string }).text).toBe(tf('runResult', 1, 0))
     expect(spawned.length).toBe(1)
     // The kit hands the spawn down in the Agent tool's shape.
     expect(spawned[0]?.subagent_type ?? spawned[0]?.subagentType).toBe('agent-debrief:refuter')
@@ -61,7 +63,7 @@ describe('condition 7: starting reviews', () => {
   test('run without a shown list starts nothing and opens the pane', async ($, on) => {
     const { spawned } = setup(on)
     const r = await $.command.run(cmd('run'))
-    expect((r as { text: string }).text).toBe('창에서 대상 폴더를 확인한 뒤 다시 /debrief run')
+    expect((r as { text: string }).text).toBe(t('showFirst'))
     expect(spawned.length).toBe(0)
   })
 
@@ -94,7 +96,7 @@ describe('condition 7: starting reviews', () => {
     await shown($)
     for (const kind of ACCEPT_SDK_ORIGIN ? ['plugin'] : ['plugin', 'sdk']) {
       for (const a of ['run', 'run anyway', 'clean', 'clean all']) {
-        expect((await $.command.run(cmd(a, kind)) as { text: string }).text).toBe('사람이 직접 입력해야 합니다')
+        expect((await $.command.run(cmd(a, kind)) as { text: string }).text).toBe(t('human'))
       }
     }
     expect(spawned.length).toBe(0)
@@ -152,7 +154,7 @@ describe('condition 7: starting reviews', () => {
     const k = `msg:${PEER}:12-cccccc`
     w.store.set(k, { ...(w.store.get(k) as object), text: ANS + ' And all tests pass.' })
     const r = await $.command.run(cmd('run'))
-    expect((r as { text: string }).text).toBe('시작 0개, 거부 1개')
+    expect((r as { text: string }).text).toBe(tf('runResult', 0, 1))
     expect(spawned.length).toBe(0)
   })
 
@@ -241,7 +243,7 @@ describe('condition 11: results', () => {
     await shown($)
     const r = await $.command.run(cmd('run'))
     await w.clock.settle()
-    expect((r as { text: string }).text).toBe('시작 0개, 거부 1개')
+    expect((r as { text: string }).text).toBe(tf('runResult', 0, 1))
   })
 })
 
@@ -253,7 +255,7 @@ describe('condition 14: clean', () => {
     expect(w.store.has(`msg:${ME}:10-aaaaaa`)).toBe(false)
     expect(w.store.has(`msg:${PEER}:12-cccccc`)).toBe(true)
     const r = await $.command.run(cmd('clean all'))
-    expect((r as { text: string }).text.startsWith('모두 지웠습니다')).toBe(true)
+    expect(withCount(tf('cleanedAll', 987654)).test((r as { text: string }).text)).toBe(true)
     expect(w.store.size).toBe(0)
   })
 })

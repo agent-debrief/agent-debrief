@@ -2,6 +2,7 @@
 import { describe, expect, mock, test } from 'claude-code/testing'
 
 import { AGENT, ME, RID, TARGET, refuterInfo, runningReview, world, type WorldOptions } from './fixtures/world'
+import { t } from '../src/i18n'
 
 const NOW = 1_000_000
 const OTHER = { id: 'otheragent01', type: 'general-purpose', description: 'x', status: 'running' } as never
@@ -103,7 +104,7 @@ describe('condition 8: guard details', () => {
     denied(await $.tool.call({ tool: 'Bash', command: 'ls', agentId: 'someagent001' } as never))
     denied(await $.tool.call({ tool: 'Bash', command: 'ls', agentId: 'someagent002' } as never))
     passed(await $.tool.call({ tool: 'Bash', command: 'ls' } as never))
-    expect(w.statuses.filter(s => s?.includes('목록')).length).toBe(1)
+    expect(w.statuses.filter(s => s === t('listFailed')).length).toBe(1)
   })
 
   test('(m2) an unlisted id is denied only while a review without agentId is starting', async ($, on) => {

@@ -2,11 +2,13 @@
 // 7, 8, 8b, 11, 12, 14. Synthetic data only.
 import { describe, expect, mock, test } from 'claude-code/testing'
 
-import { DROP_REPORT, rewriteRow } from '../src/shield/guards'
+import { rewriteRow } from '../src/shield/guards'
 import { REFUTER_SPEC, notify } from '../src/verify/run'
 import { mem, resetMem } from '../src/verify/state'
 import { fakeEngine } from './fixtures/fake-engine'
 import { AGENT, ME, PEER, RID, ROOT, TARGET, refuterInfo, runningReview, world } from './fixtures/world'
+import { t, tf } from '../src/i18n'
+import { lit, withCount } from './fixtures/text'
 
 const NOW = 1_000_000
 const MIN = 60_000
@@ -24,24 +26,24 @@ describe('condition 8b: the first rule alone, with the window closed', () => {
   test('found through refuterIds only', async ($, on) => {
     world(on, { state: { refuterIds: [{ id: 'oldrefuter01' }] }, agents: [] })
     on('prompt.submit', (_, e) => ({ text: e.text }))
-    expect(drop(await $.prompt.submit(report('oldrefuter01')))).toBe(DROP_REPORT)
+    expect(drop(await $.prompt.submit(report('oldrefuter01')))).toBe(t('dropReport'))
   })
   test('found through a rev: agentId only', async ($, on) => {
     world(on, { store: { 'rev:abcdefabcdef': { status: 'done', startedAt: 1, bundleKey: 'k', agentId: 'revagentonly1' } }, agents: [] })
     on('prompt.submit', (_, e) => ({ text: e.text }))
-    expect(drop(await $.prompt.submit(report('revagentonly1')))).toBe(DROP_REPORT)
+    expect(drop(await $.prompt.submit(report('revagentonly1')))).toBe(t('dropReport'))
   })
   test('found through the agent.list type only, not in reviews', async ($, on) => {
     world(on, { agents: [refuterInfo('strangerref01')] })
     on('prompt.submit', (_, e) => ({ text: e.text }))
-    expect(drop(await $.prompt.submit(report('strangerref01')))).toBe(DROP_REPORT)
+    expect(drop(await $.prompt.submit(report('strangerref01')))).toBe(t('dropReport'))
   })
   test('x-future origin, leading whitespace, and a running turn all drop', async ($, on) => {
     world(on, { state: { reviews: closed() }, agents: [refuterInfo()] })
     on('prompt.submit', (_, e) => ({ text: e.text }))
-    expect(drop(await $.prompt.submit(report(AGENT, { origin: { kind: 'x-future' } })))).toBe(DROP_REPORT)
-    expect(drop(await $.prompt.submit({ text: `\n   <agent-message from="${AGENT}">r`, origin: { kind: 'peer' }, isMeta: true, wait: false } as never))).toBe(DROP_REPORT)
-    expect(drop(await $.prompt.submit(report(AGENT, { turnId: 't1', isMeta: undefined })))).toBe(DROP_REPORT)
+    expect(drop(await $.prompt.submit(report(AGENT, { origin: { kind: 'x-future' } })))).toBe(t('dropReport'))
+    expect(drop(await $.prompt.submit({ text: `\n   <agent-message from="${AGENT}">r`, origin: { kind: 'peer' }, isMeta: true, wait: false } as never))).toBe(t('dropReport'))
+    expect(drop(await $.prompt.submit(report(AGENT, { turnId: 't1', isMeta: undefined })))).toBe(t('dropReport'))
   })
   test('another subagent\'s report and a peer text with the window closed pass', async ($, on) => {
     world(on, { state: { reviews: closed() }, agents: [refuterInfo(), OTHER] })
@@ -133,14 +135,14 @@ describe('condition 14: the fixed command texts', () => {
   test('"", map, map all, clean and an unknown subcommand answer with their fixed words; map all adds the unlinked count', async ($, on) => {
     world(on, { store: { [`msg:${ME}:10-aaaaaa`]: { kind: 'sent', at: 10, session: ME, cwd: ROOT, toName: 'x', text: 'a request nobody received yet', truncated: false } } })
     const say = async (args: string) => ((await $.command.run({ command: 'debrief', args, origin: { kind: 'composer' }, presentation: {} } as never)) as { text: string }).text
-    expect(await say('')).toBe('검토 끝 0묶음 · 검토 중 0 · 남은 것 0. 브리핑은 agent-debrief 창에 있습니다')
-    expect(await say('map')).toBe('지도를 열었습니다 (세션 1개)')
-    expect(await say('map all')).toBe('지도를 열었습니다 (세션 1개)')
+    expect(await say('')).toBe(tf('shown', 0, 0, 0))
+    expect(await say('map')).toBe(tf('mapOpened', 1))
+    expect(await say('map all')).toBe(tf('mapOpened', 1))
     const ui = await $.ui.mount({ plugin: 'agent-debrief', surface: 'terminal', component: 'Pane', requestId: 'debrief-map', props: { title: 't', isFocused: false, bodyColumns: 120, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never)
-    expect((await ui.find({ type: 'Text', text: /연결 안 된 기록 1개/ })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(tf('unlinked', 1)) })) !== undefined).toBe(true)
     await ui.unmount()
-    expect(await say('what')).toBe('사용법: /debrief [run|map|clean]')
-    expect(/^지운 기록 \d+개$/.test(await say('clean'))).toBe(true)
+    expect(await say('what')).toBe(t('usage'))
+    expect(withCount(tf('cleaned', 987654)).test(await say('clean'))).toBe(true)
   })
 })
 

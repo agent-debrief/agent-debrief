@@ -11,14 +11,6 @@ import { addInbound, dropInbound, isPassedRow, settleInbound, takeInbound, windo
 type $ = EngineInterface
 type Rec = Record<string, unknown>
 
-export const DROP_REPORT = 'agent-debrief: 검토 1건이 끝났습니다. /debrief 로 결과를 보세요.'
-export const DROP_UNSURE = 'agent-debrief: 하위 에이전트 보고를 확인하지 못해 막았습니다.'
-export const DROP_WINDOW = 'agent-debrief: 검토 중이라 확인되지 않은 보고를 막았습니다. 받은 메시지는 /debrief 창에 있습니다.'
-export const NO_SEND = 'agent-debrief: 검토자에게는 메시지를 보낼 수 없습니다'
-export const SEND_FAILED = 'agent-debrief: 보내기 확인에 실패했습니다'
-export const PULL_DENY = 'agent-debrief: 검토 중에는 막습니다'
-export const NO_STOP = 'agent-debrief: 검토자는 멈출 수 없습니다'
-export const ROW_REPLACED = 'agent-debrief: 검토자 보고는 /debrief 창에 있습니다'
 const REVIEW_MARK = 'agent-debrief review '
 
 // ---- to: checks ----
@@ -93,7 +85,7 @@ export function agentMessageId(raw: string): string | null {
 // ---- session.send ----
 
 export async function onSessionSend($: $, e: { to: string; text: string; agentId?: string } & Rec, next: (e: never) => Promise<{ isDelivered: boolean; reason?: string }>) {
-  if (await toHitsRefuter($, e.to)) return { isDelivered: false as const, reason: NO_SEND }
+  if (await toHitsRefuter($, e.to)) return { isDelivered: false as const, reason: t('noSend') }
   if (e.agentId !== undefined) return next(e as never)
   const written = await writeSent($, e as never)
   const res = await next(e as never)
@@ -107,7 +99,7 @@ export async function onSessionSend($: $, e: { to: string; text: string; agentId
 export async function onSessionReceive($: $, e: { text: string; agentId?: string; origin: { kind: string } } & Rec, next: (e: never) => Promise<{ text?: string; consumed?: string }>) {
   if (e.agentId !== undefined) {
     const who = await identify($, e.agentId)
-    if (who.kind !== 'other') return { consumed: 'agent-debrief: 검토자에게 온 메시지는 전달하지 않습니다' }
+    if (who.kind !== 'other') return { consumed: t('toRefuter') }
     return next(e as never)
   }
   await ensureLoaded($)
@@ -131,18 +123,18 @@ const PULL = new Set(['Poll', 'Yield', 'FetchInboxMessage', 'GetTask'])
 export async function shieldToolCall($: $, e: Rec & { tool: unknown }): Promise<string | null> {
   const tool = String(e.tool)
   if (tool === 'SendMessage' || tool === 'SendFile') {
-    return (await toHitsRefuter($, e.to)) ? NO_SEND : null
+    return (await toHitsRefuter($, e.to)) ? t('noSend') : null
   }
   if (PULL.has(tool)) {
     const now = await tick($)
-    if (windowOpen(now, mem.loaded)) return PULL_DENY
-    if (tool === 'GetTask' && typeof e.taskId === 'string' && (await isRefuterId($, e.taskId))) return PULL_DENY
+    if (windowOpen(now, mem.loaded)) return t('pullDeny')
+    if (tool === 'GetTask' && typeof e.taskId === 'string' && (await isRefuterId($, e.taskId))) return t('pullDeny')
     return null
   }
-  if (tool === 'ReadWidgetContext') return briefShown.value || (await briefInState($)) ? PULL_DENY : null
+  if (tool === 'ReadWidgetContext') return briefShown.value || (await briefInState($)) ? t('pullDeny') : null
   if (tool === 'TaskStop') {
     // Both id fields: the engine may fall back to the deprecated one when the other is blank.
-    for (const id of stopIds(e)) if (await toHitsRefuter($, id)) return NO_STOP
+    for (const id of stopIds(e)) if (await toHitsRefuter($, id)) return t('noStop')
     return null
   }
   return null
@@ -161,13 +153,13 @@ async function briefInState($: $): Promise<boolean> {
 export function shieldToolCallFromCopies(e: Rec & { tool: unknown }, now: number): string | null {
   const tool = String(e.tool)
   if (tool === 'SendMessage' || tool === 'SendFile') {
-    if (!mem.loaded || !mem.ledgerLoaded || typeof e.to !== 'string') return SEND_FAILED
-    return toHitsCopies(e.to) ? NO_SEND : null
+    if (!mem.loaded || !mem.ledgerLoaded || typeof e.to !== 'string') return t('sendFailed')
+    return toHitsCopies(e.to) ? t('noSend') : null
   }
-  if (PULL.has(tool)) return !mem.loaded || windowOpen(now) ? PULL_DENY : typeof e.taskId === 'string' && textHitsRefuter(e.taskId) ? PULL_DENY : null
+  if (PULL.has(tool)) return !mem.loaded || windowOpen(now) ? t('pullDeny') : typeof e.taskId === 'string' && textHitsRefuter(e.taskId) ? t('pullDeny') : null
   // The brief value lives in $.state, which the handler does not read: refuse.
-  if (tool === 'ReadWidgetContext') return PULL_DENY
-  if (tool === 'TaskStop') return !mem.loaded || stopIds(e).some(id => toHitsCopies(id)) ? NO_STOP : null
+  if (tool === 'ReadWidgetContext') return t('pullDeny')
+  if (tool === 'TaskStop') return !mem.loaded || stopIds(e).some(id => toHitsCopies(id)) ? t('noStop') : null
   return null
 }
 
@@ -249,7 +241,7 @@ export async function onAgentSpawn($: $, e: { resume?: { agentId: string } } & R
   if (!e.resume) return next(e as never)
   const who = await identify($, e.resume.agentId)
   if (who.kind === 'other' || who.kind === 'main') return next(e as never)
-  return { deny: 'agent-debrief: 끝난 검토자는 다시 깨울 수 없습니다' }
+  return { deny: t('noWake') }
 }
 
 // ---- prompt.submit ----
@@ -267,15 +259,15 @@ export async function onPromptSubmit($: $, e: { text: string; origin: { kind: st
   if (HUMAN.has(kind)) return next(e as never)
   const now = await tick($)
   const id = agentMessageId(e.text)
-  if (id !== null && (await isRefuterId($, id))) return { drop: DROP_REPORT }
-  if (kind === 'task-notification' && textHitsRefuter(e.text)) return { drop: DROP_REPORT }
+  if (id !== null && (await isRefuterId($, id))) return { drop: t('dropReport') }
+  if (kind === 'task-notification' && textHitsRefuter(e.text)) return { drop: t('dropReport') }
   if (isWindowKind(kind) && windowOpen(now, mem.loaded)) {
     if (takeInbound($, e.text)) return next(e as never)
     if (id !== null) {
       const who = await identify($, id)
       if (who.kind === 'other' && who.listed) return next(e as never)
     }
-    return { drop: DROP_WINDOW }
+    return { drop: t('dropWindow') }
   }
   takeInbound($, e.text)
   return next(e as never)
@@ -296,6 +288,7 @@ export function onPromptSubmitFailed(e: { text?: unknown; origin?: { kind?: unkn
 }
 
 import { inboundText as normalizeForInbound } from './window'
+import { t } from '../i18n'
 
 // ---- session.append ----
 
@@ -329,8 +322,8 @@ export function rewriteRow(e: { message: { content: Block[] }; origin?: { kind?:
       if (b !== listResult) {
         if (!othersHit) return [b]
         if (isMedia(b)) return []
-        if (b.type === 'text') return [{ ...b, text: ROW_REPLACED }]
-        if (b.type === 'tool_result') return [{ ...b, content: ROW_REPLACED }]
+        if (b.type === 'text') return [{ ...b, text: t('rowReplaced') }]
+        if (b.type === 'tool_result') return [{ ...b, content: t('rowReplaced') }]
         return [b]
       }
       if (typeof b.content === 'string') return [{ ...b, content: filterListingText(b.content) }]
@@ -345,12 +338,12 @@ export function rewriteRow(e: { message: { content: Block[] }; origin?: { kind?:
   for (const b of content) {
     if (isMedia(b)) continue
     if (b.type === 'text') {
-      if (!replaced) out.push({ ...b, text: ROW_REPLACED })
+      if (!replaced) out.push({ ...b, text: t('rowReplaced') })
       replaced = true
       continue
     }
     if (b.type === 'tool_result') {
-      out.push({ ...b, content: ROW_REPLACED })
+      out.push({ ...b, content: t('rowReplaced') })
       replaced = true
       continue
     }
@@ -375,7 +368,7 @@ export async function onPromptMention($: $, e: { agentId?: string } & Rec, next:
   if (e.agentId === undefined) return next(e as never)
   const who = await identify($, e.agentId)
   if (who.kind === 'other') return next(e as never)
-  return { deny: 'agent-debrief: 검토자는 @ 로 파일을 읽지 않습니다' }
+  return { deny: t('noMention') }
 }
 
 export async function onPromptAttachment($: $, e: { agentId?: string; type: string; text: string } & Rec, next: (e: never) => Promise<{ text: string | null }>) {

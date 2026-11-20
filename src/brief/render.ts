@@ -3,6 +3,8 @@ import type { EngineInterface } from 'claude-code'
 
 import type { BriefLine, BriefView, MapView } from '../../types'
 import { mem } from '../verify/state'
+import { label, t, tf } from '../i18n'
+import { FORMAT_ERROR } from '../verify/result'
 
 type $ = EngineInterface
 
@@ -10,59 +12,67 @@ const S_BRIEF = { plugin: 'agent-debrief', key: 'brief' } as const
 const S_MAP = { plugin: 'agent-debrief', key: 'map' } as const
 const TREE_LIMIT = 100_000
 
+/** Stored values that are the plugin's own (not a session's words), labelled in the shown language. */
+const FOLDER_UNKNOWN = '(폴더 모름)'
+const NO_EVIDENCE = '근거 없음'
+const only = (s: string, code: string) => (s === code ? label(s) : s)
+const claimText = (s: string) => (/^\(주장 #\d+\)$/.test(s) ? label(s) : s)
+
 const hm = (t: number) => {
   const d = new Date(t)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-const line = (l: BriefLine) => `  • ${l.session}: “${l.claim}” — ${l.evidence}${l.reason ? ` · ${l.reason}` : ''}`
+// The refuter's claim, evidence and reason are its own words: only the plugin's fixed values in them are labelled.
+const line = (l: BriefLine) => `  • ${only(l.session, FOLDER_UNKNOWN)}: “${claimText(l.claim)}” — ${only(l.evidence, NO_EVIDENCE)}${l.reason ? ` · ${only(l.reason, FORMAT_ERROR)}` : ''}`
 
 /** The text rows of the brief pane, the candidate rows first (what `run` would start, in order). */
 export function briefLines(b: BriefView | null): { lines: string[]; listChars: number } {
-  if (!b) return { lines: ['아직 브리핑이 없습니다. /debrief 를 치세요.'], listChars: 0 }
+  if (!b) return { lines: [t('noBrief')], listChars: 0 }
   const lines: string[] = []
-  lines.push(`agent-debrief · 검토 끝 ${b.done}묶음 · 검토 중 ${b.running} · 남은 것 ${b.remaining}`)
+  lines.push(tf('briefHead', b.done, b.running, b.remaining))
   if (b.runNote) lines.push(b.runNote)
   // listChars: where the last row `run` would start ends, counted from the top of the drawing.
   let listChars = 0
   if (b.candidates.length > 0) {
-    lines.push('', '검토할 수 있는 묶음 (읽게 될 폴더):')
+    lines.push('', t('candidatesHead'))
     for (const c of b.candidates) {
-      const note = c.note ? ` (${c.note})` : ''
-      const row = c.refusal ? `  ✗ ${c.peer}${note}: 시작 안 함 — ${c.refusal}` : `  ${c.willRun ? '▶' : '·'} ${c.peer}${note}: ${c.target}`
+      const note = c.note ? ` (${label(c.note)})` : ''
+      const peer = only(c.peer, FOLDER_UNKNOWN)
+      const row = c.refusal ? `  ✗ ${peer}${note}: ${t('notStarted')} — ${label(c.refusal)}` : `  ${c.willRun ? '▶' : '·'} ${peer}${note}: ${c.target}`
       lines.push(row)
       if (c.willRun) listChars = lines.reduce((n, l) => n + l.length + 1, 0)
     }
   }
   if (b.rows.length > 0) {
-    lines.push('', '따옴표 안은 답한 세션의 말입니다.')
+    lines.push('', t('quoted'))
     const all = { confirmed: [] as BriefLine[], needsCheck: [] as BriefLine[], dismissed: [] as BriefLine[] }
     for (const r of b.rows) {
       all.confirmed.push(...r.confirmed)
       all.needsCheck.push(...r.needsCheck)
       all.dismissed.push(...r.dismissed)
-      if (r.partial) lines.push(`  (부분 검토) ${r.peer}`)
-      if (r.overflow) lines.push(`  (주장 8개 넘음) ${r.peer}`)
-      if (r.status !== '검토 끝') lines.push(`  ${r.peer}: ${r.status}`)
+      if (r.partial) lines.push(`  ${t('partial')} ${only(r.peer, FOLDER_UNKNOWN)}`)
+      if (r.overflow) lines.push(`  ${t('overflow')} ${only(r.peer, FOLDER_UNKNOWN)}`)
+      if (r.status !== '검토 끝') lines.push(`  ${only(r.peer, FOLDER_UNKNOWN)}: ${label(r.status)}`)
     }
-    lines.push('✅ 확인됨', ...all.confirmed.map(line))
-    lines.push('❓ 추가 확인 필요', ...all.needsCheck.map(line))
-    lines.push('❌ 기각', ...all.dismissed.map(line))
-    lines.push('', all.needsCheck.length > 0 ? `👉 추가 확인 필요 ${all.needsCheck.length}건: 직접 확인할 항목입니다.` : '👉 추가 확인 필요 0건.')
+    lines.push(t('confirmed'), ...all.confirmed.map(line))
+    lines.push(t('needsCheck'), ...all.needsCheck.map(line))
+    lines.push(t('dismissed'), ...all.dismissed.map(line))
+    lines.push('', tf('checkYourself', all.needsCheck.length))
   }
   return { lines, listChars }
 }
 
 export function mapLines(m: MapView | null): string[] {
-  if (!m) return ['아직 지도가 없습니다. /debrief map 을 치세요.']
-  const out = [`agent-debrief · 협업 지도 · 세션 ${m.sessions}개`]
+  if (!m) return [t('noMap')]
+  const out = [tf('mapHead', m.sessions)]
   for (const e of m.edges) {
-    const head = `${e.old ? '(이전) ' : ''}${e.from} ──부탁 ${hm(e.sentAt)}──▶ ${e.to}`
-    const tail = e.undelivered ? '⏸ 전달 안 됨' : e.answeredAt ? `답 ${hm(e.answeredAt)}${e.inferred ? ' (추정)' : ''}` : '답 없음'
+    const head = `${e.old ? t('earlier') : ''}${only(e.from, FOLDER_UNKNOWN)} ──${t('asked')} ${hm(e.sentAt)}──▶ ${only(e.to, FOLDER_UNKNOWN)}`
+    const tail = e.undelivered ? t('notDelivered') : e.answeredAt ? `${t('answered')} ${hm(e.answeredAt)}${e.inferred ? t('inferred') : ''}` : t('noAnswer')
     out.push(`${head}   ${tail}`)
-    if (e.review) out.push(`      검토: ${e.review}`)
+    if (e.review) out.push(`      ${t('review')}: ${label(e.review)}`)
   }
-  if (m.unlinked !== undefined) out.push(`연결 안 된 기록 ${m.unlinked}개`)
+  if (m.unlinked !== undefined) out.push(tf('unlinked', m.unlinked))
   return out
 }
 

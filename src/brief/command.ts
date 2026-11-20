@@ -13,6 +13,7 @@ import { MAX_START, fingerprint, readMsgs, resolveTarget, startReviews } from '.
 import { ensureLoaded, isFull, mem, persist } from '../verify/state'
 import { computeBundles } from '../ledger/bundle'
 import { buildBrief, buildMap, rowsFor } from './views'
+import { type LabelCode, t, tf } from '../i18n'
 
 type $ = EngineInterface
 
@@ -20,11 +21,20 @@ const S_SHOWN = { plugin: 'agent-debrief', key: 'shownList' } as const
 const S_BRIEF = { plugin: 'agent-debrief', key: 'brief' } as const
 const S_MAP = { plugin: 'agent-debrief', key: 'map' } as const
 
+/** The fixed replies, in the language set at load (src/i18n.ts). */
 export const TEXT = {
-  human: '사람이 직접 입력해야 합니다',
-  usage: '사용법: /debrief [run|map|clean]',
-  showFirst: '창에서 대상 폴더를 확인한 뒤 다시 /debrief run',
-  version: '이 Claude Code 버전에서는 검토자 보고 막기와 대신 허락을 확인하지 않았습니다. 그래도 하려면 /debrief run anyway',
+  get human(): string {
+    return t('human')
+  },
+  get usage(): string {
+    return t('usage')
+  },
+  get showFirst(): string {
+    return t('showFirst')
+  },
+  get version(): string {
+    return t('version')
+  },
 }
 
 const isHuman = (kind: string) => kind === 'composer' || kind === 'bridge' || (ACCEPT_SDK_ORIGIN && kind === 'sdk')
@@ -61,17 +71,17 @@ async function show($: $, kind: string, runNote?: string, why?: ReadonlyMap<stri
   mem.drawnSurface = null
   await setState($, 'brief', brief)
   briefShown.value = true
-  const placed = await openPane($, BRIEF_PANE, 'agent-debrief 브리핑')
+  const placed = await openPane($, BRIEF_PANE, t('briefTitle'))
   if (isHuman(kind) && (placed || ACCEPT_SDK_ORIGIN)) await setState($, 'shownList', { id: listId, at: now, items: shown } satisfies ShownList)
   else await setState($, 'shownList', null)
-  return `검토 끝 ${brief.done}묶음 · 검토 중 ${brief.running} · 남은 것 ${brief.remaining}. 브리핑은 agent-debrief 창에 있습니다`
+  return tf('shown', brief.done, brief.running, brief.remaining)
 }
 
 /** True while a /debrief run is starting reviews: a second one at the same moment is refused. */
 let runBusy = false
 
 async function run($: $, kind: string, anyway: boolean): Promise<string> {
-  if (runBusy) return '다른 /debrief run 이 진행 중입니다'
+  if (runBusy) return t('runBusy')
   runBusy = true
   try {
     return await runOnce($, kind, anyway)
@@ -107,7 +117,7 @@ async function runOnce($: $, kind: string, anyway: boolean): Promise<string> {
   // Only the rows drawn as ▶ start: the first five of the shown list, oldest last answer first.
   const items = [...list.items].sort((a, b) => a.lastAnswerAt - b.lastAnswerAt).slice(0, MAX_START)
   const go: { bundle: (typeof rows)[number]['bundle']; target: string; fingerprint: string }[] = []
-  const why = new Map<string, string>()
+  const why = new Map<string, LabelCode>()
   for (const item of items) {
     const row = rows.find(r => r.bundle.bundleKey === item.bundleKey)
     const live = row !== undefined && (row.status === 'running' || Object.values(mem.reviews).some(r => isFull(r) && r.bundleKey === item.bundleKey && (r.status === 'starting' || r.status === 'running') && isLive(r, now)))
@@ -135,10 +145,10 @@ async function runOnce($: $, kind: string, anyway: boolean): Promise<string> {
     if (k) why.set(k, '시작 실패')
   }
   const refused = why.size - out.noRoom.length
-  const note = `시작 ${out.started.length}개, 거부 ${refused}개, 자리 없음 ${out.noRoom.length}개`
+  const note = tf('runNote', out.started.length, refused, out.noRoom.length)
   // A new list is drawn for what is left, with each refused bundle's reason; a person's next /debrief run starts from it.
   await show($, kind, note, why)
-  return `시작 ${out.started.length}개, 거부 ${refused + out.noRoom.length}개`
+  return tf('runResult', out.started.length, refused + out.noRoom.length)
 }
 
 async function openMap($: $, all: boolean): Promise<string> {
@@ -148,7 +158,7 @@ async function openMap($: $, all: boolean): Promise<string> {
   const map = await buildMap($, session, await $.session.root().catch(() => ''), now, all)
   await setState($, 'map', map)
   await openPane($, MAP_PANE, 'agent-debrief')
-  return `지도를 열었습니다 (세션 ${map.sessions}개)`
+  return tf('mapOpened', map.sessions)
 }
 
 /** /debrief clean: this session's keys and 14-day-old ones; live rev: and the msg: it points to stay. ref: stays. */
@@ -194,7 +204,7 @@ async function clean($: $): Promise<string> {
     }
   }
   n += (await prune($, now)).deleted
-  return `지운 기록 ${n}개`
+  return tf('cleaned', n)
 }
 
 /** /debrief clean all: every key of the plugin, and this session's shown values; refuterIds and running reviews stay. */
@@ -223,7 +233,7 @@ async function cleanAll($: $): Promise<string> {
   await setState($, 'brief', null)
   await setState($, 'map', null)
   briefShown.value = false
-  return `모두 지웠습니다 (${n}개)`
+  return tf('cleanedAll', n)
 }
 
 /** turn.complete and session.start: redraw the pane values that are open; the shown list and its rows stay. */

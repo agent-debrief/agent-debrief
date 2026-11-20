@@ -5,6 +5,8 @@ import { describe, expect, mock, test } from 'claude-code/testing'
 import { ACCEPT_SDK_ORIGIN } from '../src/config'
 import { normalize } from '../src/ledger/text'
 import { AGENT, ME, PEER, RID, ROOT, TARGET, refuterInfo, runningReview, world, type WorldOptions } from './fixtures/world'
+import { label, t, tf } from '../src/i18n'
+import { lit } from './fixtures/text'
 
 const NOW = 1_000_000
 const MIN = 60_000
@@ -43,10 +45,10 @@ describe('conditions 1 and 7: the sdk origin (this file also runs in the copy wi
     await $.command.run(cmd('', 'sdk'))
     const r = (await $.command.run(cmd('run', 'sdk'))) as { text: string }
     if (ACCEPT_SDK_ORIGIN) {
-      expect(r.text).toBe('시작 1개, 거부 0개')
+      expect(r.text).toBe(tf('runResult', 1, 0))
       expect(spawned.length).toBe(1)
     } else {
-      expect(r.text).toBe('사람이 직접 입력해야 합니다')
+      expect(r.text).toBe(t('human'))
       expect(spawned.length).toBe(0)
     }
   })
@@ -67,9 +69,9 @@ describe('condition 14a: the map', () => {
     })
     await $.command.run(cmd('map'))
     const ui = await $.ui.mount(PANE('debrief-map'))
-    expect((await ui.find({ type: 'Text', text: /검토: ✅1 ❓1 ❌0/ })) !== undefined).toBe(true)
-    expect((await ui.find({ type: 'Text', text: /⏸ 전달 안 됨/ })) !== undefined).toBe(true)
-    expect((await ui.find({ type: 'Text', text: /\(추정\)/ })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(`${t('review')}: ✅1 ❓1 ❌0`) })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(t('notDelivered')) })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(t('inferred').trim()) })) !== undefined).toBe(true)
     await ui.unmount()
   })
 })
@@ -152,7 +154,7 @@ describe('condition 11: results over time', () => {
     denied(await $.tool.call({ tool: 'Read', file_path: `${TARGET}/a.ts`, agentId: AGENT } as never))
     await $.command.run(cmd(''))
     const ui = await $.ui.mount(PANE('debrief-brief'))
-    expect((await ui.find({ type: 'Text', text: /시간 지남 \(실패\)/ })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(label('시간 지남 (실패)')) })) !== undefined).toBe(true)
     await ui.unmount()
     expect((w.store.get('rev:otherstale01') as { status: string }).status).toBe('running')
   })
@@ -177,7 +179,7 @@ describe('condition 11: results over time', () => {
     const ui = await $.ui.mount(PANE('debrief-brief'))
     await ui.unmount()
     w.store.set('rev:otherlive001', { status: 'running', session: P2, startedAt: NOW, bundleKey: `${ME}|${PEER}|${firstKey(1, 10)}`, fingerprint: 'x', calls: 0 })
-    expect(((await $.command.run(cmd('run'))) as { text: string }).text).toBe('시작 0개, 거부 1개')
+    expect(((await $.command.run(cmd('run'))) as { text: string }).text).toBe(tf('runResult', 0, 1))
     expect(spawned.length).toBe(0)
   })
 
@@ -186,7 +188,7 @@ describe('condition 11: results over time', () => {
     const { w, spawned } = setup(on, { store: { ...bundle(1, 10), 'rev:oldreview001': { status: 'done', session: ME, target: TARGET, bundleKey: bk, fingerprint: 'stale', startedAt: 20, finishedAt: 30, calls: 1, verdicts: [] } } })
     await $.command.run(cmd(''))
     const ui = await $.ui.mount(PANE('debrief-brief'))
-    expect((await ui.find({ type: 'Text', text: /그 뒤 새 답 있음/ })) !== undefined).toBe(true)
+    expect((await ui.find({ type: 'Text', text: lit(label('검토 끝 (그 뒤 새 답 있음)')) })) !== undefined).toBe(true)
     await ui.unmount()
     await $.command.run(cmd('run'))
     expect(spawned.length).toBe(1)

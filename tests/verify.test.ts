@@ -9,6 +9,7 @@ import { isForbiddenSegment, overlaps, patternProblem, spellingProblem, targetSp
 import { type CallFacts, type Core, permit } from '../src/verify/permit'
 import { checkClaims, lastClaimsBlock } from '../src/verify/result'
 import { buildPrompt, notifyText } from '../src/verify/run'
+import { tf } from '../src/i18n'
 
 const T = 'E:/repo'
 const ASK = (p: string) => `Claude requested permissions to read from ${p}, but you haven't granted it yet.`
@@ -175,6 +176,6 @@ describe('condition 12: notification', () => {
   test('counts only, at most 60 characters', () => {
     const t = notifyText({ confirmed: 1, needsCheck: 22, dismissed: 333 })
     expect(t.length <= 60).toBe(true)
-    expect(t).toBe('agent-debrief: 검토 끝 ✅1 ❓22 ❌333')
+    expect(t).toBe(tf('reviewDone', { confirmed: 1, needsCheck: 22, dismissed: 333 }))
   })
 })

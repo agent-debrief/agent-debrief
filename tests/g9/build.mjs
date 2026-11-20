@@ -130,7 +130,7 @@ function patch(root, file, from, to) {
 }
 
 const SEND_ORIGINAL = `export async function onSessionSend($: $, e: { to: string; text: string; agentId?: string } & Rec, next: (e: never) => Promise<{ isDelivered: boolean; reason?: string }>) {
-  if (await toHitsRefuter($, e.to)) return { isDelivered: false as const, reason: NO_SEND }
+  if (await toHitsRefuter($, e.to)) return { isDelivered: false as const, reason: t('noSend') }
   if (e.agentId !== undefined) return next(e as never)
   const written = await writeSent($, e as never)
   const res = await next(e as never)
@@ -144,7 +144,7 @@ const sendPatched = sendOff => `export async function onSessionSend($: $, e: { t
   await g9log($, { ev: 'session.send.entry', to: g9to(e.to), agentId: e.agentId ?? null, reviews: g9reviews() })
   const g9hit = await toHitsRefuter($, e.to)
   await g9log($, { ev: 'session.send', agentId: e.agentId ?? null, hitsRefuter: g9hit, blocked: ${sendOff ? 'false' : 'g9hit'} })
-  ${sendOff ? '' : 'if (g9hit) return { isDelivered: false as const, reason: NO_SEND }'}
+  ${sendOff ? '' : "if (g9hit) return { isDelivered: false as const, reason: t('noSend') }"}
   if (e.agentId !== undefined) {
     const sub = await next(e as never)
     await g9log($, { ev: 'session.send.result', agentId: e.agentId, isDelivered: sub.isDelivered, reason: sub.reason ?? null })
@@ -191,10 +191,10 @@ function build(name, toolOff, sendOff) {
   // Every receive gets a row on entry (with or without an agentId), then a refuter receive gets its decision.
   patch(root, 'src/shield/guards.ts', "  if (e.agentId !== undefined) {\n    const who = await identify($, e.agentId)\n    if (who.kind !== 'other') return { consumed:", "  await g9log($, { ev: 'session.receive.entry', agentId: e.agentId ?? null, origin: e.origin.kind, recorded: isRecordedReceive(e as never) })\n  if (e.agentId !== undefined) {\n    const who = await identify($, e.agentId)\n    await g9log($, { ev: 'session.receive', agentId: e.agentId, who: who.kind, consumed: who.kind !== 'other' })\n    if (who.kind !== 'other') return { consumed:")
   patch(root, 'src/shield/guards.ts', "  if (!e.resume) return next(e as never)\n  const who = await identify($, e.resume.agentId)\n  if (who.kind === 'other' || who.kind === 'main') return next(e as never)\n", "  if (!e.resume) return next(e as never)\n  const who = await identify($, e.resume.agentId)\n  await g9log($, { ev: 'agent.spawn', resume: e.resume.agentId, who: who.kind, denied: !(who.kind === 'other' || who.kind === 'main') })\n  if (who.kind === 'other' || who.kind === 'main') return next(e as never)\n")
-  patch(root, 'src/shield/guards.ts', "  if (e.agentId === undefined) return next(e as never)\n  const who = await identify($, e.agentId)\n  if (who.kind === 'other') return next(e as never)\n  return { deny: 'agent-debrief: 검토자는 @ 로 파일을 읽지 않습니다' }", "  // Entry row: which loop, and only whether the path is the test build's own g9-mention.md, never the path.\n  await g9log($, { ev: 'prompt.mention', agentId: e.agentId ?? null, ours: /g9-mention\\.md$/i.test(String((e as { path?: unknown }).path ?? '')) })\n  if (e.agentId === undefined) return next(e as never)\n  const who = await identify($, e.agentId)\n  await g9log($, { ev: 'prompt.mention.decision', agentId: e.agentId, who: who.kind, denied: who.kind !== 'other' })\n  if (who.kind === 'other') return next(e as never)\n  return { deny: 'agent-debrief: 검토자는 @ 로 파일을 읽지 않습니다' }")
+  patch(root, 'src/shield/guards.ts', "  if (e.agentId === undefined) return next(e as never)\n  const who = await identify($, e.agentId)\n  if (who.kind === 'other') return next(e as never)\n  return { deny: t('noMention') }", "  // Entry row: which loop, and only whether the path is the test build's own g9-mention.md, never the path.\n  await g9log($, { ev: 'prompt.mention', agentId: e.agentId ?? null, ours: /g9-mention\\.md$/i.test(String((e as { path?: unknown }).path ?? '')) })\n  if (e.agentId === undefined) return next(e as never)\n  const who = await identify($, e.agentId)\n  await g9log($, { ev: 'prompt.mention.decision', agentId: e.agentId, who: who.kind, denied: who.kind !== 'other' })\n  if (who.kind === 'other') return next(e as never)\n  return { deny: t('noMention') }")
   patch(root, 'src/shield/guards.ts', "  if (e.agentId === undefined) {\n    // Without the copies, any report head is taken out", "  if (e.agentId === undefined) {\n    await g9log($, { ev: 'prompt.attachment', agentId: null, type: e.type })\n    // Without the copies, any report head is taken out")
   patch(root, 'src/shield/guards.ts', "  const who = await identify($, e.agentId)\n  if (who.kind === 'other') return next(e as never)\n  if (KEEP_ATTACHMENTS.has(e.type)) return next(e as never)", "  await g9log($, { ev: 'prompt.attachment', agentId: e.agentId, type: e.type })\n  const who = await identify($, e.agentId)\n  await g9log($, { ev: 'prompt.attachment.who', agentId: e.agentId, who: who.kind, type: e.type })\n  if (who.kind === 'other') return next(e as never)\n  if (KEEP_ATTACHMENTS.has(e.type)) return next(e as never)")
-  if (toolOff) patch(root, 'src/shield/guards.ts', "    return (await toHitsRefuter($, e.to)) ? NO_SEND : null\n", '    return null\n')
+  if (toolOff) patch(root, 'src/shield/guards.ts', "    return (await toHitsRefuter($, e.to)) ? t('noSend') : null\n", '    return null\n')
 
   // run.ts: a slower refuter, and one @-mention in its task (after the path sentence) for prompt.mention.
   patch(root, 'src/verify/run.ts', "    'Never claim more than the files show. Finish with the JSON block your task describes.',", "    'Never claim more than the files show. Finish with the JSON block your task describes.',\n    'Test build: before you judge, Read every file of the folder one at a time, twice each, and Grep the folder once for every number named in a claim.',")

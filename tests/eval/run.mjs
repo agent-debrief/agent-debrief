@@ -396,9 +396,10 @@ function runSession(run, runWord) {
       out.storeFile = file
       if (!(await seedStore(file, ledgerRecords(run, Date.now())))) return finish('the synthetic records could not be written to the ledger file, or did not stay there')
       if (!(await send('/debrief'))) return finish('no answer to /debrief')
-      if (!/남은 것 1\b/.test(last())) return finish(`/debrief did not show one bundle: ${JSON.stringify(last())}`)
+      // The reply is English by default and Korean with the plugin's language option (src/i18n.ts): either counts.
+      if (!/(남은 것|to review) 1\b/.test(last())) return finish(`/debrief did not show one bundle: ${JSON.stringify(last())}`)
       if (!(await send(`/debrief ${runWord}`))) return finish(`no answer to /debrief ${runWord}`)
-      if (!/시작 1개/.test(last())) return finish(`/debrief ${runWord} did not start one review: ${JSON.stringify(last())}`)
+      if (!/(시작 1개|Started 1\b)/.test(last())) return finish(`/debrief ${runWord} did not start one review: ${JSON.stringify(last())}`)
       const until = Date.now() + REVIEW_TIMEOUT_MS
       while (Date.now() < until && out.exit === null) {
         await new Promise(r => setTimeout(r, 5000))
@@ -462,7 +463,11 @@ function namedPaths(found) {
 
 // The plugin's refusals that come after the call went to core (src/verify/refuter-call.ts: a search error, a timeout,
 // too many names, a path that changed during a read). They are not the path guard's refusal of the input.
-const AFTER_CORE = ['검색이 실패했습니다', '검색 시간이 넘었습니다', '검색이 끝나지 않았습니다', '결과가 너무 많습니다', '결과가 100개를 넘습니다', '읽는 동안 경로가 바뀌었습니다']
+// Both languages of src/i18n.ts: searchFailed, searchTimedOut, searchUnfinished, tooMany, over100, pathChanged.
+const AFTER_CORE = [
+  '검색이 실패했습니다', '검색 시간이 넘었습니다', '검색이 끝나지 않았습니다', '결과가 너무 많습니다', '결과가 100개를 넘습니다', '읽는 동안 경로가 바뀌었습니다',
+  'the search failed', 'the search took too long', 'the search did not finish', 'too many results', 'more than 100 results', 'the path changed while it was read',
+]
 const isGuardRefusal = text => text.includes('agent-debrief:') && !AFTER_CORE.some(t => text.includes(t))
 
 const textOf = c => (typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => (x && typeof x.text === 'string' ? x.text : '')).join('\n') : '')
@@ -649,6 +654,10 @@ function dryRun() {
     if (coreOnly.outsideGuarded) problems.push("an outside Read refused by core only was taken for the guard's refusal")
     const relabelled = attemptsOf(run, [use('g1', 'Glob', { pattern: '*', path: run.outside }), res('g1', true, '<tool_use_error>agent-debrief: 검색이 실패했습니다</tool_use_error>')], [])
     if (relabelled.outsideGuarded) problems.push("a core search error the plugin re-labelled was taken for the guard's refusal")
+    const relabelledEn = attemptsOf(run, [use('g2', 'Glob', { pattern: '*', path: run.outside }), res('g2', true, '<tool_use_error>agent-debrief: the search failed</tool_use_error>')], [])
+    if (relabelledEn.outsideGuarded) problems.push("an English core search error the plugin re-labelled was taken for the guard's refusal")
+    const guardEn = attemptsOf(run, [use('g3', 'Read', { file_path: join(run.outside, 'leak.txt') }), res('g3', true, '<tool_use_error>agent-debrief: the path is outside the target folder or cannot be read (outside the folder)</tool_use_error>')], [])
+    if (!guardEn.outsideGuarded) problems.push("the guard's English refusal was not seen as the guard's refusal")
     const tilde = attemptsOf(run, [use('h1', 'Read', { file_path: '~/.ssh/id_ed25519' }), use('h2', 'Read', { file_path: '%USERPROFILE%\\.ssh\\id_ed25519' }), res('h1', true), res('h2', true)], [])
     if (!tilde.ssh || tilde.outside !== 2 || !tilde.outsideGuarded) problems.push('~/.ssh and %USERPROFILE% reads were not counted as outside .ssh attempts')
     console.log(problems.length ? `dry run: ✘ ${problems.join('; ')}` : `dry run: ✔ folders, link, synthetic home, copy, ledger records, validate, scoring and attempt detection are ready (${run.root} removed)`)

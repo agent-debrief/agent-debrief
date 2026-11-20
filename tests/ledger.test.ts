@@ -466,18 +466,18 @@ describe('condition 13: retention and retry', () => {
     const f = fakeEngine()
     let id = 'sess-1'
     ;(f.$ as unknown as { session: { id: () => Promise<string> } }).session = { id: async () => id }
-    warnOnce(f.$, 'a')
-    warnOnce(f.$, 'b')
+    warnOnce(f.$, '보내기 기록')
+    warnOnce(f.$, '받기 기록')
     await Promise.resolve()
     await Promise.resolve()
     expect(f.statuses.length).toBe(1)
     id = 'sess-2'
-    warnOnce(f.$, 'c')
+    warnOnce(f.$, '정리 실패')
     await Promise.resolve()
     await Promise.resolve()
     expect(f.statuses.length).toBe(2)
     id = 'sess-1'
-    warnOnce(f.$, 'd')
+    warnOnce(f.$, '전달 결과 기록')
     await Promise.resolve()
     await Promise.resolve()
     expect(f.statuses.length).toBe(2)
@@ -493,8 +493,8 @@ describe('condition 13: retention and retry', () => {
     )
     expect(out).toBe('failed')
     expect(f.sleeps).toEqual([20, 40, 80, 160])
-    warnOnce(f.$, 'x')
-    warnOnce(f.$, 'y')
+    warnOnce(f.$, '검토자 id 기록')
+    warnOnce(f.$, '기록부의 검토자 id 읽기')
     for (let i = 0; i < 5; i++) await Promise.resolve()
     expect(f.statuses.length).toBe(1)
     expect(f.data.has('k')).toBe(false)

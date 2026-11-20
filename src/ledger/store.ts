@@ -1,6 +1,7 @@
 // Every $.store call goes through here: refused writes are retried
 // (DESIGN.md §② "거절되면 다시 시도": 20·40·80·160 ms, at most 4 retries).
 import type { EngineInterface } from 'claude-code'
+import { type LabelCode, label, tf } from '../i18n'
 
 type $ = EngineInterface
 
@@ -26,12 +27,12 @@ export async function retry<T>($: $, op: () => Promise<T>): Promise<T> {
 }
 
 /** One status warning per session id; later failures in that session stay silent. */
-export function warnOnce($: $, why: string): void {
+export function warnOnce($: $, why: LabelCode): void {
   const show = (id: string | null) => {
     if (warnedFor.has(id)) return
     warnedFor.add(id)
     try {
-      $.ui.status(`agent-debrief: 기록 실패 — ${why}`)
+      $.ui.status(tf('recordFailed', label(why)))
     } catch {
       // The warning is best effort; the message flow never depends on it.
     }

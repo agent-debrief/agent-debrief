@@ -6,6 +6,7 @@ import { type Bundle, type Msg, computeBundles, computeLinks } from '../ledger/b
 import { REV, type RevEntry, isLive, parseRev } from '../ledger/entries'
 import { storeDelete, storeGet, storeKeys, storeSet } from '../ledger/store'
 import { cleanChars } from '../ledger/text'
+import type { LabelCode } from '../i18n'
 import { fingerprint, readMsgs, resolveTarget } from '../verify/run'
 import { isFull, mem } from '../verify/state'
 
@@ -16,7 +17,7 @@ export type Status = 'none' | 'running' | 'stale' | 'failed' | 'done' | 'done-ne
 export type Row = { bundle: Bundle; status: Status; rev?: RevEntry; fp: string }
 
 const lastName = (p: string | null | undefined) => {
-  if (!p) return '(폴더 모름)'
+  if (!p) return '(폴더 모름)' satisfies LabelCode
   const segs = p.replace(/\\/g, '/').split('/').filter(Boolean)
   return cleanChars(segs[segs.length - 1] ?? p).slice(0, 40)
 }
@@ -66,11 +67,11 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
   const { rows } = await rowsFor($, session, msgs, now)
   const peerName = (b: Bundle) => lastName(b.answers.find(a => a.s)?.s?.cwd ?? b.requests[0]?.r.cwd)
   const candidates: { row: CandidateRow; item?: ShownItem }[] = []
-  const NOTE: Partial<Record<Status, string>> = { stale: '시간 지남 (실패)', failed: '실패', 'done-new': '검토 끝 (그 뒤 새 답 있음)' }
+  const NOTE: Partial<Record<Status, LabelCode>> = { stale: '시간 지남 (실패)', failed: '실패', 'done-new': '검토 끝 (그 뒤 새 답 있음)' }
   const runningRows: CandidateRow[] = []
   for (const r of rows.filter(x => x.status === 'running')) {
     const t = await resolveTarget($, r.bundle, askerRoot)
-    runningRows.push({ bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.ok ? t.target : '', note: '검토 중', willRun: false })
+    runningRows.push({ bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.ok ? t.target : '', note: '검토 중' satisfies LabelCode, willRun: false })
   }
   for (const r of rows.filter(x => reviewable(x.status))) {
     const t = await resolveTarget($, r.bundle, askerRoot)
@@ -91,7 +92,7 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
       const vs = r.rev?.verdicts ?? []
       return {
         peer: peerName(r.bundle),
-        status: r.status === 'done-new' ? '검토 끝 (그 뒤 새 답 있음)' : '검토 끝',
+        status: (r.status === 'done-new' ? '검토 끝 (그 뒤 새 답 있음)' : '검토 끝') satisfies LabelCode,
         partial: r.rev?.partial === true,
         overflow: r.rev?.overflow === true,
         confirmed: vs.filter(v => v.verdict === 'confirmed').map(v => toLine(r.bundle, v)),
@@ -183,8 +184,8 @@ export async function buildMap($: $, session: string, root: string, now: number,
     if (rev?.verdicts) {
       const n = (k: string) => rev.verdicts!.filter(v => v.verdict === k).length
       review = `✅${n('confirmed')} ❓${n('needs-check')} ❌${n('dismissed')}`
-    } else if (rev && (rev.status === 'starting' || rev.status === 'running')) review = isLive(rev, now) ? '검토 중…' : '시간 지남 (실패)'
-    else if (rev?.status === 'failed') review = '실패'
+    } else if (rev && (rev.status === 'starting' || rev.status === 'running')) review = (isLive(rev, now) ? '검토 중…' : '시간 지남 (실패)') satisfies LabelCode
+    else if (rev?.status === 'failed') review = '실패' satisfies LabelCode
     const edge: MapEdge = {
       from: display(b.asker),
       to: display(b.answerer),

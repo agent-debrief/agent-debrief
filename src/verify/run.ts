@@ -10,6 +10,7 @@ import { HOME_MARKS, type TargetRefusal, canon, isWindowsPath, overlaps, spellin
 import { listAgents, tick } from './identity'
 import { checkClaims, lastClaimsBlock } from './result'
 import { addRefuter, isFull, mem, persist, updateRev, writeRef } from './state'
+import { t, tf } from '../i18n'
 
 type $ = EngineInterface
 
@@ -104,7 +105,9 @@ export async function fingerprint(b: Bundle): Promise<string> {
 
 export const REFUTER_SPEC = {
   name: 'refuter',
-  description: 'agent-debrief 전용 검토자. 이 플러그인만 실행한다.',
+  get description(): string {
+    return t('refuterDescription')
+  },
   tools: ['Read', 'Grep', 'Glob'],
   omitClaudeMd: true,
   maxTurns: 30,
@@ -282,10 +285,10 @@ function fail($: $, rid: string, review: Review, now: number, why: string): Fini
 }
 
 /** The notification text: counts only, 60 characters at most. */
-export const FAILED_NOTICE = 'agent-debrief: 검토 1건이 실패했습니다'
+export const failedNotice = (): string => t('reviewFailed')
 
 export function notifyText(c: { confirmed: number; needsCheck: number; dismissed: number }): string {
-  return `agent-debrief: 검토 끝 ✅${c.confirmed} ❓${c.needsCheck} ❌${c.dismissed}`.slice(0, 60)
+  return tf('reviewDone', c).slice(0, 60)
 }
 
 export async function notify($: $, text: string): Promise<void> {

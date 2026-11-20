@@ -7,14 +7,12 @@ each other work with `SendMessage`.
 
 It records what the sessions ask each other and what comes back. When you ask, a **read-only
 refuter** checks an answer against the answering project's own files, inside that project's
-folder only. The result is a three-column brief (**confirmed / needs a check / dismissed**) and
+folder only. The result is a three-column brief (**confirmed / needs checking / dismissed**) and
 a map of who asked whom for what.
 
-> **Status: v0.1, not released.** The code and its automated tests are complete. Before the
-> first release: a check on real sessions (gate G9 in [`docs/gates.md`](docs/gates.md)), an
-> evaluation with a real model, a person's check with two sessions (`docs/DESIGN.md` §7
-> condition 17), and the type check against the engine's type files. The plugin's own
-> words (panel, command answers) are in Korean in v0.1.
+> **Status: v0.1, not released.** The gates on real sessions, the evaluation with a real model
+> and a person's check with two sessions are done ([`docs/gates.md`](docs/gates.md)). The
+> plugin's own words are in English; Korean is an option (see [Language](#language)).
 
 ## What it does
 
@@ -57,6 +55,12 @@ To load it in every session without the flag, name the folder (an absolute path)
 
 A one-line marketplace install will be added here when the repository is published.
 
+## Language
+
+The panels, the command replies and the notices are in English. For Korean, set agent-debrief's
+`language` option to `ko` in `/config`; a change reloads the plugin.
+The refuter's claims and reasons are its own words and are not translated.
+
 ## Use
 
 | Command | What it does |
@@ -69,17 +73,17 @@ A one-line marketplace install will be added here when the repository is publish
 | `/debrief clean all` | Deletes everything this plugin keeps in the ledger. |
 
 A finished review sends a notification with counts only, for example
-`agent-debrief: 검토 끝 ✅1 ❓1 ❌0`. The claims, evidence and reasons are drawn in the panel,
+`agent-debrief: review done ✅1 ❓1 ❌0`. The claims, evidence and reasons are drawn in the panel,
 never in the conversation, so your main session's model does not read them by accident.
 
-Each line in the brief looks like this (translated; the panel draws the Korean words: 확인됨, 추가 확인 필요, 기각, 근거 없음):
+Each line in the brief looks like this:
 
 ```
-✅ confirmed
+✅ Confirmed
   • api-server: “returns 429 after a failed login” — src/auth.ts:88
-❓ needs a check
+❓ Needs checking
   • api-server: “all tests pass” — no evidence · a read-only tool cannot see test results
-❌ dismissed
+❌ Dismissed
   • docs-site: “added the v2 command to the install guide” — docs/install.md:1-40 · no v2 command in that range
 ```
 
