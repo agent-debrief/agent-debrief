@@ -197,6 +197,22 @@ describe('map: each exchange is drawn once', () => {
     expect(view.edges[0]?.old).toBe(false)
   })
 
+  test('a failed send sent again: the delivered send carries the arrow and its answer; the failed one stays ⏸', async () => {
+    const view = await map([sent(A, 1000, Q1, ASK, false), ...msg(A, ASK, B, ANS, 2000, Q1), ...msg(B, ANS, A, ASK, 4000, N1)])
+    expect(view.edges.map(e => [e.from, e.to, e.sentAt, e.answeredAt ?? null, e.undelivered])).toEqual([
+      ['main', 'peer', 1000, null, true],
+      ['main', 'answerer', 2000, 5000, false],
+    ])
+    // map all counts the failed send as an unlinked record (it reached no one). The count was 1 before the fix
+    // too (the resend was the unlinked one then): this line pins the count, the edges above pin the fix.
+    expect((await map([sent(A, 1000, Q1, ASK, false), ...msg(A, ASK, B, ANS, 2000, Q1)], A, true)).unlinked).toBe(1)
+  })
+
+  test('a send reported not delivered that arrived anyway is drawn once, as the exchange, with no ⏸', async () => {
+    const view = await map([sent(A, 1000, Q1, ASK, false), recv(B, 2000, Q1, ANS), sent(B, 3000, N1, ANS, false), recv(A, 4000, N1, ASK)])
+    expect(view.edges.map(e => [e.from, e.to, e.sentAt, e.answeredAt ?? null, e.undelivered, e.inferred])).toEqual([['main', 'answerer', 1000, 4000, false, false]])
+  })
+
   test('map all reports the unlinked count; the plain map does not', async () => {
     const entries = [sent(A, 1000, 'short one', ASK), recv(B, 2000, 'short one', ANS)]
     // Both entries stay out of every bundle: the send is under the 20-character link minimum.

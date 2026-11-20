@@ -154,7 +154,9 @@ export async function buildMap($: $, session: string, root: string, now: number,
     return /^[A-Za-z]:(\/|$)/.test(s) ? s.toLowerCase() : s
   }
   const talkedWith = new Set<string>()
-  for (const l of computeLinks(msgs)) {
+  const links = computeLinks(msgs)
+  const linkedSent = new Set(links.map(l => l.s.key))
+  for (const l of links) {
     if (l.s.session === session) talkedWith.add(l.r.session)
     if (l.r.session === session) talkedWith.add(l.s.session)
   }
@@ -196,7 +198,8 @@ export async function buildMap($: $, session: string, root: string, now: number,
     edges.push(edge)
   }
   for (const m of msgs) {
-    if (m.kind === 'sent' && m.delivery?.isDelivered === false) {
+    // A send reported not delivered that still linked did arrive (§② 1): its exchange is drawn above.
+    if (m.kind === 'sent' && m.delivery?.isDelivered === false && !linkedSent.has(m.key)) {
       edges.push({ from: display(m.session), to: cleanChars(m.toName ?? '?').slice(0, 40), sentAt: m.at, undelivered: true, inferred: false, old: isEarlierSelf(m.session) })
     }
   }

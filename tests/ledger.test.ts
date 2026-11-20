@@ -206,6 +206,55 @@ describe('condition 6: bundles', () => {
     expect(links.length).toBe(2)
     expect(links[0]?.r.key === links[1]?.r.key).toBe(false)
   })
+  describe('(g2) sends the engine reported as not delivered link last', () => {
+    const fail = (m: Msg): Msg => ({ ...m, delivery: { isDelivered: false, reason: 'not running' } })
+    test('sent again after a failure: the delivered send takes the received entry, the failed one stays unlinked', () => {
+      const failed = fail(sent(A, 1, R1))
+      const again = sent(A, 3, R1)
+      const r = computeBundles([failed, again, recv(B, 4, R1), recv(A, 6, N1)], A)
+      expect(r.links.map(l => l.s.key)).toEqual([again.key])
+      expect(r.bundles[0]?.bundleKey.endsWith(again.key)).toBe(true)
+      expect(r.unlinked.map(m => m.key)).toEqual([failed.key])
+    })
+    test('reported not delivered but it arrived (nothing else claims the received entry): it links', () => {
+      const failed = fail(sent(A, 1, R1))
+      expect(computeBundles([failed, recv(B, 2, R1)], A).links.map(l => l.s.key)).toEqual([failed.key])
+      // The answer side: B's answer reported not delivered but received by A is B's answer, not "출처 모름".
+      const r = computeBundles([sent(A, 1, R1), recv(B, 2, R1), fail(sent(B, 3, N1)), recv(A, 4, N1)], A)
+      expect(r.bundles.length).toBe(1)
+      expect(r.bundles[0]?.answers.length).toBe(1)
+      expect(r.bundles[0]?.inferred).toBe(false)
+    })
+    test('a truncated failed send sent again: the resend links through the prefix match', () => {
+      const long = 'abc '.repeat(400)
+      const failed = fail(sent(A, 1, long))
+      const again = sent(A, 3, long)
+      expect(failed.truncated).toBe(true)
+      expect(computeBundles([failed, again, recv(B, 4, long)], A).links.map(l => l.s.key)).toEqual([again.key])
+    })
+    test('a failed send followed by a different text: the other text links, the failed one stays unlinked', () => {
+      const failed = fail(sent(A, 1, R1))
+      const other = sent(A, 3, R2)
+      const r = computeBundles([failed, other, recv(B, 4, R2)], A)
+      expect(r.links.map(l => l.s.key)).toEqual([other.key])
+      expect(r.unlinked.map(m => m.key)).toEqual([failed.key])
+    })
+    test('the failed send arrived at a third session before the resend: each send keeps its own received entry', () => {
+      const failed = fail(sent(A, 1, R1))
+      const again = sent(A, 3, R1)
+      const toC = recv(C, 2, R1)
+      const toB = recv(B, 4, R1)
+      const links = computeBundles([failed, again, toC, toB], A).links
+      expect(links.map(l => [l.s.key, l.r.key])).toEqual([
+        [failed.key, toC.key],
+        [again.key, toB.key],
+      ])
+    })
+    test('sends with no delivery result (older entries) and delivered sends link as before', () => {
+      const ok: Msg = { ...sent(A, 7, R2), delivery: { isDelivered: true } }
+      expect(computeBundles([sent(A, 1, R1), recv(B, 2, R1), ok, recv(B, 8, R2)], A).links.length).toBe(2)
+    })
+  })
   test('(h) an answer with no sent entry joins the only open interval, not two', () => {
     const one = [sent(A, 1, R1), recv(B, 2, R1), recv(A, 5, N1)]
     const b1 = computeBundles(one, A).bundles

@@ -47,9 +47,16 @@ export function envelopeBody(text: string): string | null {
   return body.trim()
 }
 
-/** Delivery links: a sent entry joins the earliest unlinked received entry whose body matches it. */
+/**
+ * Delivery links: a sent entry joins the earliest unlinked received entry whose body matches it.
+ * Sends the engine reported as not delivered go last (DESIGN.md §② 1, §8): every other send links
+ * first, so when the same text is sent again after a failure the delivered send takes the received
+ * entry, and a failed send links only to a received entry nothing else claims (then it did arrive).
+ */
 export function computeLinks(msgs: readonly Msg[]): Link[] {
-  const sents = msgs.filter(m => m.kind === 'sent' && m.text.length >= MIN_LINK).sort((a, b) => a.at - b.at)
+  const linkable = msgs.filter(m => m.kind === 'sent' && m.text.length >= MIN_LINK).sort((a, b) => a.at - b.at)
+  const failed = (m: Msg) => m.delivery?.isDelivered === false
+  const sents = [...linkable.filter(m => !failed(m)), ...linkable.filter(failed)]
   const receiveds = msgs
     .filter(m => m.kind === 'received')
     .map(r => ({ r, body: envelopeBody(r.text) }))
@@ -67,7 +74,7 @@ export function computeLinks(msgs: readonly Msg[]): Link[] {
       break
     }
   }
-  return links
+  return links.sort((a, b) => a.s.at - b.s.at || a.r.at - b.r.at)
 }
 
 type Ev =

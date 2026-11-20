@@ -34,7 +34,9 @@ found that the map drew a SendMessage reply a second time as a request; fixed in
 round 28, `tests/map.test.ts`, 253 tests). The person confirmed condition 17 the same day. Claude Code 2.1.325 was re-verified on 2026-11-16
 (tests, tsc, evaluation, G9, junctions; three fixes from the type diff; DESIGN.md round 29; 257 tests;
 G1–G5, G6 (a), G6 (c) beyond Read, G7 and the rest of G8 not re-run on 2.1.325) and added to
-`VERIFIED_VERSIONS`. Next: the remaining unverified items, cleanup, then the publishing steps in STRUCTURE.md.
+`VERIFIED_VERSIONS`. On 2026-11-18 `CLAUDE_CODE_PLUGIN_DIRS` was checked in live sessions; on 2026-11-20 the
+person decided to fix the §8 resend question (sends reported not delivered link last; DESIGN.md round 30).
+Next: the remaining unverified items, cleanup, then the publishing steps in STRUCTURE.md.
 
 ## How to work here
 
