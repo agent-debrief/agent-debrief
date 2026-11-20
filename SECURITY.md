@@ -121,6 +121,13 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
 
 ## Known limits
 
+- The checks in `docs/gates.md` were run on Windows (the records for G1, G9, the human check
+  and the plugin-folder check name Windows 11). On Linux the path guard was tried once with
+  Linux paths (WSL Ubuntu 22.04, a temporary test not kept in the repository), and the
+  repository's own tests partly fail there because their test data uses Windows paths. No real session was checked on Linux or macOS, so how Claude Code
+  reports real paths, links and letter case there was not checked against this plugin. Some
+  native macOS and Linux builds have no Grep or Glob (Claude Code's plugin documentation, not
+  checked); the refuter then reviews with Read only.
 - The ledger is a plain file that any program running as you can edit, including the
   answering session's own agent. The guard, the permission answer and the hand-off drop do
   not trust it: a running review's folder, limits and refuter ids are held by Claude Code

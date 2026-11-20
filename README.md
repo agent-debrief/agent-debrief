@@ -32,6 +32,13 @@ and the refuter is an ordinary Claude Code subagent.
 - Claude Code **2.1.318** or **2.1.325**. The runtime gates were run on 2.1.318; on 2.1.325 the
   evaluation, the end-to-end gate and the link checks were run again, and the rest was not
   (`docs/gates.md`). On any other version, `/debrief run` stops and asks you to type `/debrief run anyway`.
+- Checked only on Windows: the gates, the evaluation and the human check (`docs/gates.md`;
+  the records for G1, G9, the human check and the plugin-folder check name Windows 11), and CI.
+  On Linux and macOS no real session was checked, and some of the repository's tests fail there
+  because their test data uses Windows paths (seen on Linux with 2.1.318 and 2.1.319,
+  `docs/STRUCTURE.md`, CI section). Claude Code's plugin documentation says some native macOS
+  and Linux builds have no Grep or Glob; there the refuter reviews with Read only
+  (`docs/DESIGN.md` §③, not checked).
 - The plugin must be loaded in **every** session that takes part, the one that asks and the one
   that answers. A session without it records nothing.
 
@@ -131,6 +138,8 @@ This runs `claude plugin validate`, compares the hook and call list with the all
 once as is and once in a temporary copy whose `ACCEPT_SDK_ORIGIN` is `true`. It also runs `tsc`
 when the engine's type files are in `.claude-plugin/types/`; how to put them there is in
 [`docs/STRUCTURE.md`](docs/STRUCTURE.md) ("타입 검사"). CI runs the same script, without `tsc`.
+The tests use Windows-shaped paths: some fail on Linux (seen with 2.1.318 and 2.1.319) and are
+expected to fail on macOS too, so run them on Windows (CI runs on Windows).
 
 Test data is synthetic only. Never commit real session transcripts or ledger exports. Enable the
 pre-commit secret scan once per clone with `git config core.hooksPath .githooks` (it needs

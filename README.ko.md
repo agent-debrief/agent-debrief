@@ -29,6 +29,7 @@ Claude Code 플러그인입니다.
 
 - Claude Code **2.1.318** 또는 **2.1.325**. 실측 관문은 2.1.318 에서 돌렸고, 2.1.325 에서는 평가 시험, 끝에서 끝까지의 관문, 링크 검사를 다시 했습니다. 나머지는 다시 하지 않았습니다 (`docs/gates.md`). 다른 버전에서는 `/debrief run` 이 멈추고
   `/debrief run anyway` 를 치라고 합니다.
+- Windows 에서만 확인했습니다: 관문, 평가 시험, 사람 확인 (`docs/gates.md`, G1·G9·사람 확인·플러그인 폴더 확인 기록은 Windows 11 이라고 적음), 그리고 CI. Linux·macOS 에서는 실제 세션을 확인하지 않았고, 저장소의 시험 일부가 그곳에서 실패합니다. 시험 자료가 Windows 경로를 쓰기 때문입니다 (Linux 에서 2.1.318·2.1.319 로 봄, `docs/STRUCTURE.md` 의 CI 절). Claude Code 의 플러그인 문서에 따르면 일부 네이티브 macOS·Linux 빌드에는 Grep·Glob 이 없고, 그때 검토자는 Read 만으로 검토합니다 (`docs/DESIGN.md` §③, 확인 안 함).
 - 참여하는 **모든** 세션에 플러그인이 켜져 있어야 합니다. 부탁하는 쪽과 답하는 쪽 모두입니다.
   플러그인이 없는 세션은 아무것도 기록하지 않습니다.
 
@@ -121,6 +122,7 @@ node scripts/check-plugin.mjs
 `ACCEPT_SDK_ORIGIN` 을 `true` 로 바꾼 임시 복사본에서입니다. 엔진의 형식 파일이 `.claude-plugin/types/` 에
 있으면 `tsc` 도 돌립니다. 형식 파일을 놓는 방법은 [`docs/STRUCTURE.md`](docs/STRUCTURE.md) 의 "타입 검사"에
 있습니다. CI 는 같은 스크립트를 `tsc` 없이 돌립니다.
+시험이 Windows 모양 경로를 써서 Linux 에서는 일부가 실패하고 (2.1.318·2.1.319 로 봄) macOS 에서도 실패할 것으로 봅니다. Windows 에서 돌리세요 (CI 도 Windows 에서 돕니다).
 
 시험 데이터는 합성한 것만 씁니다. 실제 세션 기록이나 기록부 내보내기는 절대 커밋하지 마세요. 커밋 전 비밀
 검사는 복제본마다 한 번 `git config core.hooksPath .githooks` 로 켭니다
