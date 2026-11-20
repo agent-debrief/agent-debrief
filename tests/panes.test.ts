@@ -197,7 +197,7 @@ describe('panes: the map', () => {
     expect(out.includes('     answered 14:21 (16 min later)')).toBe(true)
     expect(out.includes('     review: ✅2 ❓1 ❌0')).toBe(true)
     expect(out.includes('     no answer yet')).toBe(true)
-    expect(out.includes('     ⏸ not delivered')).toBe(true)
+    expect(out.includes('     ✗ not delivered')).toBe(true)
     expect(out.some(l => l.includes('this session #'))).toBe(false)
   })
 
@@ -240,7 +240,7 @@ describe('panes: the map', () => {
       expect(out.includes('     답 14:21 (16분 뒤)')).toBe(true)
       expect(out.includes('     검토: ✅2 ❓1 ❌0')).toBe(true)
       expect(out.includes('     아직 답 없음')).toBe(true)
-      expect(out.includes('     ⏸ 전달 안 됨')).toBe(true)
+      expect(out.includes('     ✗ 전달 안 됨')).toBe(true)
     } finally {
       setLang('en')
     }

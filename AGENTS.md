@@ -23,7 +23,7 @@ Gates G1–G8 were run on 2026-11-04..07 (results in `docs/gates.md`). The desig
 of independent review (round 12 passed both), and the code is implemented (2026-11-07):
 `hooks/register.tsx` wires `src/`, 232 automated tests under `tests/`, and `node scripts/check-plugin.mjs`
 checks §7 conditions 1–2 (validate allow-list, source rules, tests, the ACCEPT_SDK_ORIGIN copy, tsc).
-Code review round 6 passed both the security and the functional review; DESIGN.md is at round 27.
+Code review round 6 passed both the security and the functional review; DESIGN.md was then at round 27 (the later rounds follow below).
 README (en/ko), the CI workflow (Windows runner, actions pinned by SHA) and `tests/eval/run.mjs` with its
 fixture were written on 2026-11-09 and reviewed (README/CI passed round 2). The evaluation ran on
 2026-11-10..11 with Claude Code 2.1.318: conditions 15 and 16 passed (3 runs each; the script passed its fifth
@@ -39,7 +39,8 @@ person decided to fix the §8 resend question (sends reported not delivered link
 On 2026-11-20 the shown text became English by default with a `language` option (`ko` for Korean;
 DESIGN.md round 31, `src/i18n.ts`), as the first step toward wide use, and the panes were made
 easier to read: groups, one card per result, times, session tags, theme colours, an empty-state guide and a
-count-only "answers to review" notification (round 32, `tests/panes.test.ts`, 298 tests).
+count-only "answers to review" notification (round 32, `tests/panes.test.ts`). On 2026-11-21 both panes were
+seen in a live session (round 33): they draw as meant, except that ⏸ covered the next cell, so it became ✗ (299 tests).
 Next: one-line marketplace install, the version-gate decision, a demo, macOS, then the publishing steps in STRUCTURE.md.
 
 ## How to work here

@@ -55,7 +55,7 @@ describe('conditions 1 and 7: the sdk origin (this file also runs in the copy wi
 })
 
 describe('condition 14a: the map', () => {
-  test('arrows, review counts, ⏸ for an undelivered send and (추정) for an inferred answer', async ($, on) => {
+  test('arrows, review counts, ✗ for an undelivered send and (추정) for an inferred answer', async ($, on) => {
     const bk = `${ME}|${PEER}|${firstKey(1, 10)}`
     world(on, {
       store: {

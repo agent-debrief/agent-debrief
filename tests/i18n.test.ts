@@ -74,6 +74,13 @@ describe('language: the tables', () => {
     }
   })
 
+  test('no text uses ⏸: Windows Terminal draws it two cells wide while the engine counts one, so it covers the next cell', () => {
+    // Seen in a live session on 2026-11-21 (DESIGN.md round 33): "⏸ not delivered" showed as "⏸not delivered".
+    const pause = String.fromCodePoint(0x23f8)
+    // The codes themselves are what Korean shows (label() returns them unchanged), so they are checked too.
+    for (const s of [...texts(MESSAGES.en), ...texts(MESSAGES.ko), ...Object.keys(CODE_LABELS), ...Object.values(CODE_LABELS)]) expect(s.includes(pause)).toBe(false)
+  })
+
   test('only "ko" picks Korean; anything else is English', () => {
     try {
       for (const v of [undefined, '', 'KO', 'kr', 'en', 1, true, ['ko']]) {
@@ -158,7 +165,7 @@ describe('language: the brief and the map', () => {
       expect(en.includes('(earlier session) main ──asked')).toBe(true)
       expect(en.includes(' · matched by time only')).toBe(true)
       expect(en.includes('review: reviewing…')).toBe(true)
-      expect(en.includes('⏸ not delivered')).toBe(true)
+      expect(en.includes('✗ not delivered')).toBe(true)
       expect(en.includes('Records not linked: 3')).toBe(true)
       setLang('ko')
       const ko = mapLines(map).join('\n')
