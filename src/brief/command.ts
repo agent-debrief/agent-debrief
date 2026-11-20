@@ -9,10 +9,10 @@ import { prune } from '../ledger/prune'
 import { storeDelete, storeGet, storeKeys, storeSet } from '../ledger/store'
 import { briefShown } from '../shield/guards'
 import { tick } from '../verify/identity'
-import { MAX_START, fingerprint, readMsgs, resolveTarget, startReviews } from '../verify/run'
+import { MAX_START, fingerprint, notify, readMsgs, resolveTarget, startReviews } from '../verify/run'
 import { ensureLoaded, isFull, mem, persist } from '../verify/state'
 import { computeBundles } from '../ledger/bundle'
-import { buildBrief, buildMap, rowsFor } from './views'
+import { buildBrief, buildMap, isRunningRow, rowsFor } from './views'
 import { type LabelCode, t, tf } from '../i18n'
 
 type $ = EngineInterface
@@ -158,7 +158,7 @@ async function openMap($: $, all: boolean): Promise<string> {
   const map = await buildMap($, session, await $.session.root().catch(() => ''), now, all)
   await setState($, 'map', map)
   await openPane($, MAP_PANE, 'agent-debrief')
-  return tf('mapOpened', map.sessions)
+  return t('mapOpened')
 }
 
 /** /debrief clean: this session's keys and 14-day-old ones; live rev: and the msg: it points to stay. ref: stays. */
@@ -236,6 +236,53 @@ async function cleanAll($: $): Promise<string> {
   return tf('cleanedAll', n)
 }
 
+/** Per session id: how many answers could start a review at the last count (absent: not counted yet). */
+const readySeen = new Map<string, number>()
+/** Notices run one after another, so a slow one never writes back an older count. */
+let readyChain: Promise<void> = Promise.resolve()
+/** The newest count asked for: a count that timed out and finishes late writes nothing. */
+let readyGen = 0
+
+/** Tests start each case from "not counted yet". */
+export function resetReady(): void {
+  readySeen.clear()
+  readyChain = Promise.resolve()
+  readyGen = 0
+}
+
+/**
+ * After a main turn: a notification when more new answers could start a review than at the last count. A new
+ * answer is one never reviewed (`none`) or one that came after its review (`done-new`), and only one whose folder
+ * passes the target rules counts, as the brief's "To review" does. Counts only (SECURITY.md "Short notifications"):
+ * no folder, session or message text. Runs one at a time; never throws.
+ */
+export function readyNotice($: $): Promise<void> {
+  // A count that never settles must not stop the ones after it: each waits at most 30 s of the session's clock.
+  const gen = ++readyGen
+  readyChain = readyChain
+    .then(() => Promise.race([readyCount($, gen), $.clock.sleep(30_000).catch(() => {})]))
+    .catch(() => {})
+  return readyChain
+}
+
+async function readyCount($: $, gen: number): Promise<void> {
+  try {
+    await ensureLoaded($)
+    const now = await $.clock.now()
+    const session = await $.session.id()
+    const root = await $.session.root()
+    const { rows } = await rowsFor($, session, await readMsgs($), now)
+    let n = 0
+    for (const r of rows) if ((r.status === 'none' || r.status === 'done-new') && (await resolveTarget($, r.bundle, root)).ok) n++
+    // A newer count was asked for while this one ran past its 30 s: that one decides.
+    if (gen !== readyGen) return
+    if (n > (readySeen.get(session) ?? 0)) await notify($, tf('readyToReview', n).slice(0, 60))
+    readySeen.set(session, n)
+  } catch {
+    // No notification; the brief still lists them.
+  }
+}
+
 /** turn.complete and session.start: redraw the pane values that are open; the shown list and its rows stay. */
 export async function refreshViews($: $): Promise<void> {
   try {
@@ -245,7 +292,13 @@ export async function refreshViews($: $): Promise<void> {
     if (had) {
       // Results and counts are redrawn; the list a person saw (its rows and id) stays as it was shown.
       const { brief } = await buildBrief($, session, await $.session.root(), now, had.listId ?? randomId(12))
-      const next: BriefView = { ...brief, candidates: had.candidates }
+      // The rows a person saw stay; running rows are not part of that list (they come after it and `run` never
+      // starts them), so they are redrawn, and the counts follow the rows drawn.
+      const kept = had.candidates.filter(c => !isRunningRow(c))
+      // A kept row whose review has since started stays where the person saw it, not drawn twice.
+      const keptKeys = new Set(kept.map(c => c.bundleKey))
+      const candidates = [...kept, ...brief.candidates.filter(c => isRunningRow(c) && !keptKeys.has(c.bundleKey))]
+      const next: BriefView = { ...brief, candidates, remaining: kept.filter(c => !c.refusal).length, refused: kept.filter(c => c.refusal).length }
       if (had.listId) next.listId = had.listId
       else delete next.listId
       if (had.runNote) next.runNote = had.runNote

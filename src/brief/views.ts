@@ -22,6 +22,21 @@ const lastName = (p: string | null | undefined) => {
   return cleanChars(segs[segs.length - 1] ?? p).slice(0, 40)
 }
 
+/** The first characters of a session id: enough to tell two sessions in one folder apart. */
+const tagOf = (session: string) => cleanChars(session).slice(0, 6)
+
+/** When a bundle's first request was sent (0 when it has none). */
+const firstSentAt = (b: Bundle) => {
+  const t = b.requests.reduce((m, l) => Math.min(m, l.s.at), Infinity)
+  return Number.isFinite(t) ? t : 0
+}
+
+/** The times and session tag the panes draw for a bundle. */
+const timesOf = (b: Bundle) => ({ askedAt: firstSentAt(b), answeredAt: b.lastAnswerAt, sessionTag: tagOf(b.answerer), inferred: b.inferred })
+
+/** A running review's row: its flag, or (values written before the flag) its note. */
+export const isRunningRow = (c: CandidateRow): boolean => c.running === true || c.note === '검토 중'
+
 /** Every rev: in the ledger, by bundleKey (the newest per key). */
 export async function readRevs($: $): Promise<Map<string, RevEntry>> {
   const out = new Map<string, RevEntry>()
@@ -71,14 +86,18 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
   const runningRows: CandidateRow[] = []
   for (const r of rows.filter(x => x.status === 'running')) {
     const t = await resolveTarget($, r.bundle, askerRoot)
-    runningRows.push({ bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.ok ? t.target : '', note: '검토 중' satisfies LabelCode, willRun: false })
+    const own = Object.values(mem.reviews).find(x => isFull(x) && x.bundleKey === r.bundle.bundleKey) as { startedAt?: number } | undefined
+    const startedAt = own?.startedAt ?? r.rev?.startedAt
+    const row: CandidateRow = { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.ok ? t.target : '', note: '검토 중' satisfies LabelCode, willRun: false, running: true, ...timesOf(r.bundle) }
+    if (typeof startedAt === 'number') row.startedAt = startedAt
+    runningRows.push(row)
   }
   for (const r of rows.filter(x => reviewable(x.status))) {
     const t = await resolveTarget($, r.bundle, askerRoot)
     const note = NOTE[r.status]
     const row: CandidateRow = t.ok
-      ? { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.target, willRun: false }
-      : { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: '', refusal: t.refusal, willRun: false }
+      ? { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.target, willRun: false, ...timesOf(r.bundle) }
+      : { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: '', refusal: t.refusal, willRun: false, ...timesOf(r.bundle) }
     if (note) row.note = note
     candidates.push(t.ok ? { row, item: { bundleKey: r.bundle.bundleKey, target: t.target, fingerprint: r.fp, lastAnswerAt: r.bundle.lastAnswerAt } } : { row })
   }
@@ -90,7 +109,7 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
     .filter(r => r.status === 'done' || r.status === 'done-new')
     .map(r => {
       const vs = r.rev?.verdicts ?? []
-      return {
+      const row: BriefRow = {
         peer: peerName(r.bundle),
         status: (r.status === 'done-new' ? '검토 끝 (그 뒤 새 답 있음)' : '검토 끝') satisfies LabelCode,
         partial: r.rev?.partial === true,
@@ -98,13 +117,17 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
         confirmed: vs.filter(v => v.verdict === 'confirmed').map(v => toLine(r.bundle, v)),
         needsCheck: vs.filter(v => v.verdict === 'needs-check').map(v => toLine(r.bundle, v)),
         dismissed: vs.filter(v => v.verdict === 'dismissed').map(v => toLine(r.bundle, v)),
+        ...timesOf(r.bundle),
       }
+      if (typeof r.rev?.finishedAt === 'number') row.reviewedAt = r.rev.finishedAt
+      return row
     })
   const brief: BriefView = {
     at: now,
     done: rows.filter(r => r.status === 'done' || r.status === 'done-new').length,
     running: rows.filter(r => r.status === 'running').length,
-    remaining: candidates.length,
+    remaining: startable.length,
+    refused: candidates.length - startable.length,
     rows: doneRows,
     candidates: [...ordered.map(c => c.row), ...runningRows],
     listId,
@@ -140,7 +163,7 @@ export async function buildMap($: $, session: string, root: string, now: number,
   // each in the order of its first send. A bundle with a rev: is always drawn (its review counts stay on the
   // map). Any other bundle is skipped when all its requests were drawn already, or when it has no answer and
   // all its requests are answers in some bundle (a reply seen from the side that sent it).
-  const firstSent = (b: Bundle) => b.requests.reduce((m, l) => Math.min(m, l.s.at), Infinity)
+  const firstSent = firstSentAt
   const byTime = (x: Bundle, y: Bundle) => firstSent(x) - firstSent(y)
   const answerKeys = new Set<string>()
   for (const b of bundles) for (const a of b.answers) if (a.s) answerKeys.add(a.s.key)
@@ -189,10 +212,14 @@ export async function buildMap($: $, session: string, root: string, now: number,
     const edge: MapEdge = {
       from: display(b.asker),
       to: display(b.answerer),
-      sentAt: Number.isFinite(firstSent(b)) ? firstSent(b) : 0,
+      sentAt: firstSent(b),
       undelivered: false,
       inferred: b.inferred,
       old: isEarlierSelf(b.asker),
+      fromTag: tagOf(b.asker),
+      toTag: tagOf(b.answerer),
+      fromSelf: b.asker === session,
+      toSelf: b.answerer === session,
     }
     if (b.lastAnswerAt) edge.answeredAt = b.lastAnswerAt
     if (review) edge.review = review
@@ -201,11 +228,11 @@ export async function buildMap($: $, session: string, root: string, now: number,
   for (const m of msgs) {
     // A send reported not delivered that still linked did arrive (§② 1): its exchange is drawn above.
     if (m.kind === 'sent' && m.delivery?.isDelivered === false && !linkedSent.has(m.key)) {
-      edges.push({ from: display(m.session), to: cleanChars(m.toName ?? '?').slice(0, 40), sentAt: m.at, undelivered: true, inferred: false, old: isEarlierSelf(m.session) })
+      edges.push({ from: display(m.session), to: cleanChars(m.toName ?? '?').slice(0, 40), sentAt: m.at, undelivered: true, inferred: false, old: isEarlierSelf(m.session), fromTag: tagOf(m.session), fromSelf: m.session === session })
     }
   }
   edges.sort((a, b) => a.sentAt - b.sentAt)
-  const view: MapView = { at: now, sessions: new Set(msgs.map(m => m.session)).size, edges }
+  const view: MapView = { at: now, sessions: new Set(msgs.map(m => m.session)).size, edges, selfTag: tagOf(session) }
   if (all) view.unlinked = unlinked
   return view
 }

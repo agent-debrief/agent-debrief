@@ -103,9 +103,10 @@ describe('language: the brief and the map', () => {
       setLang('en')
       const out = briefLines(brief).lines.join('\n')
       expect(HANGUL.test(out)).toBe(false)
-      expect(out.includes("won't start — home folder")).toBe(true)
+      expect(out.includes(' — home folder')).toBe(true)
       expect(out.includes('(last run: changed after it was shown)')).toBe(true)
-      expect(out.includes('(folder unknown): reviewed (a newer answer arrived since)')).toBe(true)
+      expect(out.includes('(folder unknown) · ✅1 ❓0 ❌0')).toBe(true)
+      expect(out.includes('reviewed (a newer answer arrived since)')).toBe(true)
       expect(out.includes('“(claim #2)” — no evidence · the review result was in the wrong format')).toBe(true)
     } finally {
       setLang('en')
@@ -116,7 +117,7 @@ describe('language: the brief and the map', () => {
     try {
       setLang('ko')
       const out = briefLines(brief).lines.join('\n')
-      expect(out.includes('시작 안 함 — 홈 폴더')).toBe(true)
+      expect(out.includes(' — 홈 폴더')).toBe(true)
       expect(out.includes('(지난 run: 보여 준 뒤 바뀜)')).toBe(true)
       expect(out.includes('“(주장 #2)” — 근거 없음 · 검토 결과 형식 오류')).toBe(true)
     } finally {
@@ -133,7 +134,8 @@ describe('language: the brief and the map', () => {
         candidates: [],
       }
       const out = briefLines(words).lines.join('\n')
-      expect(out.includes('• 실패: “검토 끝” — src/a.ts:1 · 근거 없음 아님')).toBe(true)
+      expect(out.includes('실패 · ✅1 ❓0 ❌0')).toBe(true)
+      expect(out.includes('• “검토 끝” — src/a.ts:1 · 근거 없음 아님')).toBe(true)
     } finally {
       setLang('en')
     }
@@ -154,7 +156,7 @@ describe('language: the brief and the map', () => {
       const en = mapLines(map).join('\n')
       expect(HANGUL.test(en)).toBe(false)
       expect(en.includes('(earlier session) main ──asked')).toBe(true)
-      expect(en.includes('(inferred)')).toBe(true)
+      expect(en.includes(' · matched by time only')).toBe(true)
       expect(en.includes('review: reviewing…')).toBe(true)
       expect(en.includes('⏸ not delivered')).toBe(true)
       expect(en.includes('Records not linked: 3')).toBe(true)
@@ -175,16 +177,16 @@ describe('language: through the plugin', () => {
 
   test('with the language option "ko" the replies are Korean', { options: { language: 'ko' } }, async ($, on) => {
     world(on, { store })
-    expect(await say($, '')).toBe('검토 끝 0묶음 · 검토 중 0 · 남은 것 0. 브리핑은 agent-debrief 창에 있습니다')
-    expect(await say($, 'map')).toBe('지도를 열었습니다 (세션 1개)')
+    expect(await say($, '')).toBe('검토 끝 0개 · 검토 중 0개 · 검토할 답 0개. 브리핑은 agent-debrief 창에 있습니다')
+    expect(await say($, 'map')).toBe('지도를 열었습니다. agent-debrief 창에 있습니다')
     expect(await say($, 'what')).toBe('사용법: /debrief [run|map|clean]')
   })
 
   test('by default (no option) the replies are English, also right after a Korean test', async ($, on) => {
     world(on, { store })
     expect(await say($, '')).toBe('Reviewed 0 · reviewing 0 · to review 0. The brief is in the agent-debrief panel')
-    expect(await say($, 'map')).toBe('Map opened (sessions: 1)')
-    expect(tf('mapOpened', 1)).toBe('Map opened (sessions: 1)')
+    expect(await say($, 'map')).toBe('Map opened. It is in the agent-debrief panel')
+    expect(t('mapOpened')).toBe('Map opened. It is in the agent-debrief panel')
     expect(t('usage')).toBe('Usage: /debrief [run|map|clean]')
   })
 })

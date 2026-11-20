@@ -58,7 +58,7 @@ A one-line marketplace install will be added here when the repository is publish
 ## Language
 
 The panels, the command replies and the notices are in English. For Korean, set agent-debrief's
-`language` option to `ko` in `/config`; a change reloads the plugin.
+`language` option to `ko` in `/config`; a change reloads the plugin (checked on Claude Code 2.1.325).
 The refuter's claims and reasons are its own words and are not translated.
 
 ## Use
@@ -68,26 +68,51 @@ The refuter's claims and reasons are its own words and are not translated.
 | `/debrief` | Opens the **agent-debrief** panel. It lists the exchanges that can be reviewed and, for each, the real folder the refuter would read. The conversation gets counts only. |
 | `/debrief run` | Starts a review for each row the panel marked ▶, at most five at a time, within 10 minutes of the panel showing those rows. It counts only when you enter it yourself (see "Safety in short"). |
 | `/debrief run anyway` | The same, on a Claude Code version the plugin was not checked against. |
-| `/debrief map` | Opens the map panel: arrows for each request and answer, and the review counts. `/debrief map all` also counts the records that could not be linked to an exchange. |
+| `/debrief map` | Opens the map panel: one arrow per exchange (at the time of its first request), with when it was answered and the review counts. `/debrief map all` also counts the records that could not be linked to an exchange. |
 | `/debrief clean` | Deletes this session's records and every record older than 14 days. A review still running keeps its records, and the list of refuter ids is kept. |
 | `/debrief clean all` | Deletes everything this plugin keeps in the ledger. |
 
-A finished review sends a notification with counts only, for example
-`agent-debrief: review done ✅1 ❓1 ❌0`. The claims, evidence and reasons are drawn in the panel,
-never in the conversation, so your main session's model does not read them by accident.
+Notifications carry counts only: when more answers can be reviewed than before
+(`agent-debrief: 1 answer to review — type /debrief`), and when a review finishes
+(`agent-debrief: review done ✅1 ❓1 ❌0`). The claims, evidence and reasons are drawn in the panel,
+never in the conversation, so your main session's model does not read them by accident. In the
+session that answered, a follow-up question can count as an answer to its own reply.
 
-Each line in the brief looks like this:
+The brief groups what it shows: the answers `/debrief run` would review now (▶) or on a later run (·),
+each with the folder the refuter will read, the ones it won't start and why, the reviews still running, and one card per
+finished review. Every row names the answering session by its folder and the first characters of
+its session id (`#3f2a1c`), and says when you asked, when the answer came and how long it took.
+A result card looks like this (drawn in a rounded box, the groups in green, yellow and red):
 
 ```
-✅ Confirmed
-  • api-server: “returns 429 after a failed login” — src/auth.ts:88
-❓ Needs checking
-  • api-server: “all tests pass” — no evidence · a read-only tool cannot see test results
-❌ Dismissed
-  • docs-site: “added the v2 command to the install guide” — docs/install.md:1-40 · no v2 command in that range
+api-server #7c41d2 · ✅1 ❓1 ❌1
+asked 13:00 · answered 13:30 (30 min later) · reviewed 13:40
+  ✅ Confirmed (1)
+    • “returns 429 after a failed login” — src/auth.ts:88 · the handler returns 429 on the sixth failure
+  ❓ Needs checking (1)
+    • “all tests pass” — no evidence · a read-only tool cannot see test results
+  ❌ Dismissed (1)
+    • “added the v2 command to the install guide” — docs/install.md:1-40 · no v2 command in that range
 ```
 
-The text in quotes is the answering session's own words.
+The text in quotes is the answering session's own words. The map names this session once at the top
+and draws one arrow per exchange:
+
+```
+agent-debrief · map · updated 14:32
+this session is #e81c03
+
+this session ──asked 13:00──▶ api-server #7c41d2
+     answered 13:30 (30 min later)
+     review: ✅1 ❓1 ❌1
+
+this session ──asked 14:28──▶ worker #55aa10
+     no answer yet
+```
+
+An answer the plugin could pair with its request only by time says "matched by time only".
+
+Times are your computer's local time; a time on another day carries its date (`11/19 09:00`).
 
 ## Safety in short
 

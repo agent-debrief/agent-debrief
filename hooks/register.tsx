@@ -1,7 +1,7 @@
 import type { Register } from 'claude-code'
 
-import { onCommand, refreshViews } from '../src/brief/command'
-import { briefTree, mapLines, markDrawn, readBrief, readMap } from '../src/brief/render'
+import { onCommand, readyNotice, refreshViews } from '../src/brief/command'
+import { type Block, type Tone, briefTree, mapBlocks, markDrawn, readBrief, readMap } from '../src/brief/render'
 import { BRIEF_PANE, MAP_PANE } from '../src/config'
 import { prune } from '../src/ledger/prune'
 import {
@@ -30,6 +30,37 @@ import { checkSession, ensureLoaded, loadLedgerIds, mem, persist } from '../src/
 import { setLang, t } from '../src/i18n'
 
 // Entry point: wires the hooks in src/ together and holds no logic of its own (docs/STRUCTURE.md).
+
+/** Each line tone as Text props: theme keys, so the panes follow the person's light or dark theme. */
+const TONE: Record<Tone, Record<string, unknown>> = {
+  title: { weight: 'bold', color: 'claude' },
+  head: { weight: 'bold' },
+  text: {},
+  dim: { dimColor: true },
+  run: { weight: 'bold', color: 'suggestion' },
+  ok: { color: 'success' },
+  warn: { color: 'warning' },
+  bad: { color: 'error' },
+}
+
+/** The blocks of a pane as a tree: a card is a rounded box, the rest plain rows. */
+function drawBlocks(ui: { Box: any; Text: any }, blocks: Block[]) {
+  const { Box, Text } = ui
+  return (
+    <Box flexDirection="column">
+      {blocks.map(b => {
+        const rows = b.lines.map(l => <Text {...TONE[l.tone]}>{l.text === '' ? ' ' : l.text}</Text>)
+        return b.card ? (
+          <Box flexDirection="column" borderStyle="round" borderColor="subtle" paddingX={1} marginTop={1}>
+            {rows}
+          </Box>
+        ) : (
+          <Box flexDirection="column">{rows}</Box>
+        )
+      })}
+    </Box>
+  )
+}
 export const register: Register = (on, options) => {
   // The shown language: the `language` option (a /config row; a change reloads this module).
   setLang(options?.language)
@@ -137,6 +168,8 @@ export const register: Register = (on, options) => {
     const out = await next(e)
     if (e.agentId === undefined) {
       noteMainTurnEnd(await $.clock.now().catch(() => Date.now()))
+      // Answers that came in during the turn: a count-only notification, after the turn has its result.
+      void readyNotice($)
       return out
     }
     try {
@@ -157,29 +190,15 @@ export const register: Register = (on, options) => {
   // /debrief and its panes
   on('command.run', { command: 'debrief' }, async ($, e) => onCommand($, e as never))
   on('ui.render', { component: 'Pane', requestId: BRIEF_PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    const { lines, drawnListId } = briefTree(await readBrief($))
-    const tree = (
-      <Box flexDirection="column">
-        {lines.map(l => (
-          <Text>{l === '' ? ' ' : l}</Text>
-        ))}
-      </Box>
-    )
+    const { blocks, drawnListId } = briefTree(await readBrief($))
+    const tree = drawBlocks($.ui.resolve(e) as never, blocks)
     // The run list counts as drawn only once its rows are in the tree this hook hands back, and not when the pane
     // is seated as a `widget` (2.1.325: the small form of a minimized pane, not read as a list).
     if (drawnListId && String((e.props as { placement?: unknown }).placement) !== 'widget') markDrawn(drawnListId, e.surface)
     return tree
   })
   on('ui.render', { component: 'Pane', requestId: MAP_PANE }, async ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="column">
-        {mapLines(await readMap($)).map(l => (
-          <Text>{l}</Text>
-        ))}
-      </Box>
-    )
+    return drawBlocks($.ui.resolve(e) as never, mapBlocks(await readMap($)))
   })
 
 }

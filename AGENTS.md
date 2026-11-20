@@ -37,7 +37,9 @@ G1–G5, G6 (a), G6 (c) beyond Read, G7 and the rest of G8 not re-run on 2.1.325
 `VERIFIED_VERSIONS`. On 2026-11-18 `CLAUDE_CODE_PLUGIN_DIRS` was checked in live sessions; on 2026-11-20 the
 person decided to fix the §8 resend question (sends reported not delivered link last; DESIGN.md round 30).
 On 2026-11-20 the shown text became English by default with a `language` option (`ko` for Korean;
-DESIGN.md round 31, `src/i18n.ts`, 275 tests), as the first step toward wide use.
+DESIGN.md round 31, `src/i18n.ts`), as the first step toward wide use, and the panes were made
+easier to read: groups, one card per result, times, session tags, theme colours, an empty-state guide and a
+count-only "answers to review" notification (round 32, `tests/panes.test.ts`, 298 tests).
 Next: one-line marketplace install, the version-gate decision, a demo, macOS, then the publishing steps in STRUCTURE.md.
 
 ## How to work here

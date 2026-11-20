@@ -62,6 +62,15 @@ export type BriefRow = {
   confirmed: BriefLine[]
   needsCheck: BriefLine[]
   dismissed: BriefLine[]
+  /** When the first request was sent and the last answer came (ms). Absent in values written before 2026-11-20. */
+  askedAt?: number
+  answeredAt?: number
+  /** The first characters of the answering session's id, to tell two sessions in one folder apart. */
+  sessionTag?: string
+  /** When the review finished. */
+  reviewedAt?: number
+  /** Its answer was matched by time only. */
+  inferred?: boolean
 }
 
 export type CandidateRow = {
@@ -73,6 +82,17 @@ export type CandidateRow = {
   /** 검토 중 · 시간 지남 (실패) · 실패 · 검토 끝 (그 뒤 새 답 있음) */
   note?: string
   willRun: boolean
+  /** When the first request was sent and the last answer came (ms). Absent in values written before 2026-11-20. */
+  askedAt?: number
+  answeredAt?: number
+  /** The first characters of the answering session's id, to tell two sessions in one folder apart. */
+  sessionTag?: string
+  /** When a running review started. */
+  startedAt?: number
+  /** A review is running for it (drawn under "Reviewing", whatever its note says). */
+  running?: boolean
+  /** Its answer was matched by time only ("출처 모름", DESIGN.md §② 4). */
+  inferred?: boolean
 }
 
 export type BriefView = {
@@ -83,6 +103,8 @@ export type BriefView = {
   rows: BriefRow[]
   candidates: CandidateRow[]
   listId?: string
+  /** Rows that cannot start (a refused folder). `remaining` counts the rows that can. Absent before 2026-11-20. */
+  refused?: number
   /** Fixed words shown after `/debrief run`: started count and refusals. */
   runNote?: string
 }
@@ -96,13 +118,22 @@ export type MapEdge = {
   inferred: boolean
   review?: string
   old: boolean
+  /** The first characters of each session id; absent for a name that is not a session (an undelivered send's `to`). */
+  fromTag?: string
+  toTag?: string
+  /** The side that is this session (drawn as "this session"). */
+  fromSelf?: boolean
+  toSelf?: boolean
 }
 
 export type MapView = {
   at: number
+  /** Every session in the ledger. Kept in the value, no longer drawn (2026-11-20: it meant little to a reader). */
   sessions: number
   edges: MapEdge[]
   unlinked?: number
+  /** The first characters of this session's id, drawn once at the top. */
+  selfTag?: string
 }
 
 declare module 'claude-code' {

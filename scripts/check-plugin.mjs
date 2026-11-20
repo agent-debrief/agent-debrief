@@ -87,7 +87,9 @@ const testOut = (() => {
   }
 })()
 const failLine = /(?:^|\n)\s*(\d+) fail\b/.exec(testOut)
-if (!failLine || failLine[1] !== '0') fail('claude plugin test did not pass')
+/** The names of the failing tests and their first error lines, so a failure says which test it was. */
+const failures = out => out.split('\n').filter((l, i, all) => /^\(fail\)/.test(l) || (i > 0 && /^\(fail\)/.test(all[i - 1] ?? ''))).join('\n').slice(0, 3000)
+if (!failLine || failLine[1] !== '0') fail(`claude plugin test did not pass${failLine ? '' : ' (no "N fail" line in its output)'}\n${failures(testOut)}`)
 // Condition 1: the same tests in a copy whose ACCEPT_SDK_ORIGIN is true (only that copy accepts `sdk`).
 {
   const copy = mkdtempSync(join(tmpdir(), 'agent-debrief-sdk-'))
@@ -103,7 +105,7 @@ if (!failLine || failLine[1] !== '0') fail('claude plugin test did not pass')
       out = String(err.stdout ?? '') + String(err.stderr ?? '')
     }
     const m = /(?:^|\n)\s*(\d+) fail\b/.exec(out)
-    if (!m || m[1] !== '0') fail('claude plugin test failed in the ACCEPT_SDK_ORIGIN=true copy')
+    if (!m || m[1] !== '0') fail(`claude plugin test failed in the ACCEPT_SDK_ORIGIN=true copy\n${failures(out)}`)
   } finally {
     rmSync(copy, { recursive: true, force: true })
   }

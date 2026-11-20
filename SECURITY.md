@@ -117,7 +117,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   a tool's own safety check, or an organization limit, and it never answers a prompt in
   your main conversation. If this check fails, the refuter's call is refused, not allowed.
 - **Short notifications.** Notifications and toasts carry counts only (60 characters at
-  most), never message text, claims or reasons.
+  most), never message text, claims or reasons. That includes the one that says how many
+  answers wait for review.
 
 ## Known limits
 
@@ -135,7 +136,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   other program can write). A forged ledger entry can still add a made-up exchange to the
   panel, with a folder of its choosing; the panel shows that folder before you run a
   review, and the folder rules above still apply. A forged entry can also make the panel
-  show a review result that no refuter produced. It cannot make the plugin hide lines in
+  show a review result that no refuter produced, and can make the count-only "answers to
+  review" notification appear, which only points you to `/debrief`. It cannot make the plugin hide lines in
   your conversation or block your messages to other sessions: those checks use only refuter
   ids that Claude Code itself lists or that this session started. It can, however, name
   one of your own subagents that has already left Claude Code's list as a refuter; that
@@ -171,7 +173,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   not, checking the link could open a connection (on Windows this can send your sign-in
   hash). Only someone who can write to the answering folder can plant such a link: a path
   that is only written in a message is checked by its spelling and never looked up unless it
-  is inside the answering folder.
+  is inside the answering folder. These folder checks also run, with no command from you,
+  after each main turn for the "answers to review" notification and when a session starts.
 - Claude Code resolved Windows junctions when the plugin asked for a path's real location
   (gate G8, Claude Code 2.1.318; measured again on 2.1.325). On a version it was not checked against, `/debrief run`
   asks you to confirm first.

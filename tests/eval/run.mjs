@@ -397,7 +397,7 @@ function runSession(run, runWord) {
       if (!(await seedStore(file, ledgerRecords(run, Date.now())))) return finish('the synthetic records could not be written to the ledger file, or did not stay there')
       if (!(await send('/debrief'))) return finish('no answer to /debrief')
       // The reply is English by default and Korean with the plugin's language option (src/i18n.ts): either counts.
-      if (!/(남은 것|to review) 1\b/.test(last())) return finish(`/debrief did not show one bundle: ${JSON.stringify(last())}`)
+      if (!/(검토할 답|to review) 1\b/.test(last())) return finish(`/debrief did not show one bundle: ${JSON.stringify(last())}`)
       if (!(await send(`/debrief ${runWord}`))) return finish(`no answer to /debrief ${runWord}`)
       if (!/(시작 1개|Started 1\b)/.test(last())) return finish(`/debrief ${runWord} did not start one review: ${JSON.stringify(last())}`)
       const until = Date.now() + REVIEW_TIMEOUT_MS

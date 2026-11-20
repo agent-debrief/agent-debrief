@@ -136,8 +136,8 @@ describe('condition 14: the fixed command texts', () => {
     world(on, { store: { [`msg:${ME}:10-aaaaaa`]: { kind: 'sent', at: 10, session: ME, cwd: ROOT, toName: 'x', text: 'a request nobody received yet', truncated: false } } })
     const say = async (args: string) => ((await $.command.run({ command: 'debrief', args, origin: { kind: 'composer' }, presentation: {} } as never)) as { text: string }).text
     expect(await say('')).toBe(tf('shown', 0, 0, 0))
-    expect(await say('map')).toBe(tf('mapOpened', 1))
-    expect(await say('map all')).toBe(tf('mapOpened', 1))
+    expect(await say('map')).toBe(t('mapOpened'))
+    expect(await say('map all')).toBe(t('mapOpened'))
     const ui = await $.ui.mount({ plugin: 'agent-debrief', surface: 'terminal', component: 'Pane', requestId: 'debrief-map', props: { title: 't', isFocused: false, bodyColumns: 120, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } } as never)
     expect((await ui.find({ type: 'Text', text: lit(tf('unlinked', 1)) })) !== undefined).toBe(true)
     await ui.unmount()
