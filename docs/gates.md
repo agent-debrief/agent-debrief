@@ -397,3 +397,17 @@
 - G6 (b) 접합점과 core 질문 글 (2.1.325 와 2.1.318, 저장소 밖 일회용 측정 플러그인, `-p`, 수동 모드): 대상 폴더에 `src\a.txt` 와 폴더 밖 `outside` 를 가리키는 접합점 `linkdir` (`outside\leak.txt` 에 찾는 낱말) 을 두었다. 플러그인의 `$.tool.call` 로 `path` = 대상 폴더인 Glob (`**/*`)·Grep 을 불렀다. 2.1.325: 둘 다 `filenames` 가 `src\a.txt` 하나, `linkdir\leak.txt` 없음 → 접합점을 따라가지 않는다 (G6 1차와 같은 판정. 다만 검토자 루프가 아니라 플러그인 호출로 봄). 2.1.318 은 같은 호출을 "아직 허락 안 함" 으로 deny 해 이 방법으로는 볼 수 없었다 (위 `$.tool.call` 변경). `$.tool.check` 로 Read 를 물으면 두 버전 모두 `decision: ask`, `reason` "Claude requested permissions to read from <경로>, but you haven't granted it yet.", `rule`·`hook`·`plugin`·`setting`·`ceiling` 없음 → 대신 허락이 맞추는 글이 2.1.325 에서도 같다.
 - 2.1.325 에서 다시 한 관문: 자동 시험, `tsc`, 평가 시험 (조건 15·16), G9, G6 (b) 접합점, G8 의 접합점 `realPath`, core 질문 글 (Read). G1–G5, G6 (a), G6 (c) 의 Grep·Glob·`SubagentHandback`, G7, G8 의 나머지 (들어오는 메시지를 `prompt.submit` 과 `session.receive` 에서 맞추는 모양 등) 는 2.1.318 에서만 돌렸다: 2.1.325 에서는 **미확인**.
 - CI 고정 버전을 2.1.325 로 올렸다. 빈 설정 폴더 (로그인 전) 에서 2.1.325 의 `plugin validate`·`plugin test` 가 돈다 (그때 255, 지금 257 통과).
+
+## `CLAUDE_CODE_PLUGIN_DIRS` 실제 세션 확인 (2026-11-18, 2.1.325, Windows 11)
+
+README 의 "옵션 없이 모든 세션에서 불러오기" 를 실제 대화형 세션에서 봤다. 세 창 모두 `--plugin-dir` 없이, 같은 평가 설정 폴더 (`CLAUDE_CONFIG_DIR` 로 지정, agent-debrief 는 설치돼 있지 않음), 같은 작업 폴더, 수동 모드로, 한 번에 하나씩 차례로 띄웠다. 띄우는 스크립트가 Claude Code 를 부르기 직전에 방법, 셸의 변수값, 그때의 `settings.json` 내용을 저장소 밖 로그에 적었다.
+
+| 순서 | 세션 | 셸의 `CLAUDE_CODE_PLUGIN_DIRS` | `settings.json` 의 `env` | `/debrief` |
+|---|---|---|---|---|
+| 1 | `49b648d1` | 저장소 절대 경로 | 없음 | 돎 ("agent-debrief: 검토 끝 0묶음 …", 브리핑 창 열림) |
+| 2 | `504f8589` | 없음 | `"CLAUDE_CODE_PLUGIN_DIRS": "<저장소 절대 경로>"` | 돎 (같은 글. 화면 캡처는 실패해 창이 열렸는지는 기록에 없음) |
+| 3 (대조) | `dd33e638` | 없음 | 없음 | "Unknown command: /debrief" |
+
+- 결과는 각 세션의 기록 파일에서 확인했다 (`agent-debrief` 플러그인의 명령 실행과 그 응답 글, 대조는 "Unknown command"). 창이 열린 화면은 1 에만 남았다. 1·2 의 셸·설정 상태는 위 로그에 남은 그대로다. 같은 시험을 로그 없이 한 번 먼저 했고 결과가 같았다 (그 회차는 어느 창이 어느 방법이었는지 남지 않아 근거로 쓰지 않는다).
+- 판정: 두 방법 모두 README 대로 플러그인을 불러온다 (명령이 돎).
+- **미확인**: 이 방법으로 불러올 때 메시지 기록 훅이 도는지 (이 시험은 명령만 봤다. 같은 모듈이 훅과 명령을 함께 등록하지만 따로 보지 않았다), 기본 위치 `~/.claude/settings.json` (여기서는 `CLAUDE_CONFIG_DIR` 의 `settings.json`), 구분자로 여러 경로를 잇는 것, 프로젝트 설정에서는 안 된다는 것, 2.1.318, Windows 밖. 시험 뒤 `settings.json` 은 원래대로 되돌렸다.
