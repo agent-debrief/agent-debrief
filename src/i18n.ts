@@ -72,7 +72,9 @@ const EN = {
   emptyMap: 'No exchanges between sessions yet.',
   readyToReview: (n: number) => `${P}${n} answer${n === 1 ? '' : 's'} to review — type /debrief`,
   // The status line under the prompt (round 35): a count only, as the notification; a warning goes after it.
-  statusToReview: (n: number) => `${P}${n} answer${n === 1 ? '' : 's'} to review · /debrief`,
+  // Status-line texts (statusToReview, recordFailed, listFailed) carry no plugin name: Claude Code draws it before
+  // the line (seen on 2.1.330: "⚠agent-debrief: <text>").
+  statusToReview: (n: number) => `${n} answer${n === 1 ? '' : 's'} to review · /debrief`,
   quoted: "Quoted text: the answering session's words.",
   partial: '(partial review)',
   overflow: '(more than 8 claims)',
@@ -92,8 +94,8 @@ const EN = {
   // notifications and status line
   reviewDone: (c: { confirmed: number; needsCheck: number; dismissed: number }) => `${P}review done ✅${c.confirmed} ❓${c.needsCheck} ❌${c.dismissed}`,
   reviewFailed: `${P}a review failed`,
-  recordFailed: (why: string) => `${P}ledger error (${why})`,
-  listFailed: `${P}could not read the agent list, so subagent calls are blocked`,
+  recordFailed: (why: string) => `ledger error (${why})`,
+  listFailed: 'could not read the agent list, so subagent calls are blocked',
   // dropped prompts and replaced rows (guards.ts, register.tsx)
   dropReport: `${P}a review finished. See the result with /debrief.`,
   dropUnsure: `${P}a subagent's report was blocked because it could not be checked.`,
@@ -170,7 +172,7 @@ const KO: Msgs = {
   emptyStep3: '3. /debrief run 이 읽기 전용 검토자를\n   시작해 답을 답한 세션의 파일과\n   대조합니다.',
   emptyMap: '아직 세션끼리 주고받은 기록이 없습니다.',
   readyToReview: n => `${P}검토할 답 ${n}개 — /debrief 를 치세요`,
-  statusToReview: n => `${P}검토할 답 ${n}개 · /debrief`,
+  statusToReview: n => `검토할 답 ${n}개 · /debrief`,
   quoted: '따옴표 안은 답한 세션의 말입니다.',
   partial: '(부분 검토)',
   overflow: '(주장 8개 넘음)',
@@ -188,8 +190,8 @@ const KO: Msgs = {
   unlinked: n => `연결 안 된 기록 ${n}개`,
   reviewDone: c => `${P}검토 끝 ✅${c.confirmed} ❓${c.needsCheck} ❌${c.dismissed}`,
   reviewFailed: `${P}검토 1건이 실패했습니다`,
-  recordFailed: why => `${P}기록 실패 — ${why}`,
-  listFailed: `${P}에이전트 목록을 읽지 못해 하위 에이전트 호출을 막습니다`,
+  recordFailed: why => `기록 실패 — ${why}`,
+  listFailed: '에이전트 목록을 읽지 못해 하위 에이전트 호출을 막습니다',
   dropReport: `${P}검토 1건이 끝났습니다. /debrief 로 결과를 보세요.`,
   dropUnsure: `${P}하위 에이전트 보고를 확인하지 못해 막았습니다.`,
   dropWindow: `${P}검토 중이라 확인되지 않은 보고를 막았습니다. 받은 메시지는 agent-debrief 창에 있습니다.`,

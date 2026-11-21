@@ -8,8 +8,6 @@ import { label, t, tf } from '../i18n'
 type $ = EngineInterface
 
 const S_WARNING = { plugin: 'agent-debrief', key: 'statusWarning' } as const
-/** The plugin's name at the head of every status text (src/i18n.ts); dropped from the count that follows a warning. */
-const HEAD = 'agent-debrief: '
 
 /** The ledger writes whose failure the status line names (warnOnce callers), each a stored code labelled when drawn. */
 export const WARN_CODES = ['보내기 기록', '전달 결과 기록', '정리 실패', '받기 기록', '기록부의 검토자 id 읽기', '검토자 id 기록'] as const
@@ -75,11 +73,11 @@ const warningText = (w: WarningCode) => (w === 'listFailed' ? t('listFailed') : 
 
 function draw($: $): void {
   // The warning first: it can say why the person's own subagent calls are refused, so a narrow line must not cut
-  // it off; the count, which the notification and the brief also show, goes after it without the plugin's name.
-  const full = count > 0 ? tf('statusToReview', count) : undefined
-  const short = full?.startsWith(HEAD) ? full.slice(HEAD.length) : full
+  // it off; the count, which the notification and the brief also show, goes after it. No text names the plugin:
+  // Claude Code draws the name before the line (src/i18n.ts).
+  const n = count > 0 ? tf('statusToReview', count) : undefined
   const w = warning === undefined ? undefined : warningText(warning)
-  const text = w !== undefined ? (short ? `${w} · ${short}` : w) : full
+  const text = w !== undefined ? (n ? `${w} · ${n}` : w) : n
   if (text === shown) return
   // A first clear while the kept warning could not be read is left unsent (the line may still hold that warning).
   if (text === undefined && shown === null && unsure) return

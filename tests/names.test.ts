@@ -383,6 +383,8 @@ describe('names: through the plugin', () => {
     await endTurn($)
     await waitFor(w, () => w.statuses.length >= 1 && w.notes.length >= 1)
     expect(w.statuses.at(-1)).toBe(tf('statusToReview', 1))
+    // Claude Code draws the plugin's name before the line (seen on 2.1.330): the line does not repeat it.
+    expect(w.statuses.at(-1)).toBe('1 answer to review · /debrief')
     // The notification shows the same number.
     expect(w.notes).toEqual([tf('readyToReview', 1)])
     // The brief counts the same one answer to review.
@@ -419,8 +421,8 @@ describe('names: through the plugin', () => {
     expect(w.notes).toEqual([tf('readyToReview', 2)])
   })
 
-  /** The count as it follows a warning: without the plugin's name, which the warning already starts with. */
-  const after = (n: number) => tf('statusToReview', n).slice('agent-debrief: '.length)
+  /** The count as it follows a warning (no status-line text names the plugin: Claude Code draws the name). */
+  const after = (n: number) => tf('statusToReview', n)
 
   test('a ledger warning stays: first on the line, the count after it; and it stays when the count drops to 0', async ($, on) => {
     const w = world(on, { store: exchange(10), refuseSet: k => k.startsWith('msg:') })
@@ -451,6 +453,7 @@ describe('names: through the plugin', () => {
     await endTurn($)
     await waitFor(w, () => w.statuses.length >= 1)
     expect(w.statuses.at(-1)).toBe(`${tf('recordFailed', label('받기 기록'))} · ${after(1)}`)
+    expect(w.statuses.at(-1)?.startsWith('ledger error (')).toBe(true)
   })
 
   test('a kept value that is not one of the plugin\'s warning codes is ignored: the line is the plugin\'s fixed text', async ($, on) => {
@@ -467,7 +470,7 @@ describe('names: through the plugin', () => {
     on('turn.complete', (_, e) => ({ text: (e as { answer: string }).answer }) as never)
     await endTurn($)
     await waitFor(w, () => w.statuses.length >= 1)
-    expect(w.statuses.at(-1)).toBe('agent-debrief: 에이전트 목록을 읽지 못해 하위 에이전트 호출을 막습니다 · 검토할 답 1개 · /debrief')
+    expect(w.statuses.at(-1)).toBe('에이전트 목록을 읽지 못해 하위 에이전트 호출을 막습니다 · 검토할 답 1개 · /debrief')
   })
 
   test('a session-start count that fails takes its mark with it: a later quiet count does not count new answers as seen', async ($, on) => {
@@ -871,6 +874,6 @@ describe('names: through the plugin', () => {
     on('turn.complete', (_, e) => ({ text: (e as { answer: string }).answer }) as never)
     await endTurn($)
     await waitFor(w, () => w.statuses.length >= 1)
-    expect(w.statuses.at(-1)).toBe('agent-debrief: 검토할 답 1개 · /debrief')
+    expect(w.statuses.at(-1)).toBe('검토할 답 1개 · /debrief')
   })
 })

@@ -92,7 +92,8 @@ plugin could not keep its list of told answers before a reload, or the ledger wa
 (see [SECURITY.md](SECURITY.md)).
 
 The status line under the prompt keeps the same count while answers wait
-(`agent-debrief: 2 answers to review · /debrief`) and clears when none is left. A ledger or
+(`2 answers to review · /debrief`, after the plugin name Claude Code puts in front) and clears
+when none is left. A ledger or
 agent-list warning there stays, with the count after it. An open brief keeps the rows you saw
 until you type `/debrief` again, so its head can show fewer than the status line after a new
 answer. In the session that answered, a follow-up question can count as an answer to its own
