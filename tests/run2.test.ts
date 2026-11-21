@@ -85,8 +85,9 @@ describe('condition 7: which folders start', () => {
     await $.command.run(cmd(''))
     const ui = await $.ui.mount(PANE)
     expect((await ui.find({ type: 'Text', text: /D:\/actual\/place/ })) !== undefined).toBe(true)
-    // The label before the colon is the session's display name; the folder after it is the real path.
-    expect((await ui.find({ type: 'Text', text: /: C:\/work\/nice-name/ })) === undefined).toBe(true)
+    // The folder is drawn on a line of its own under "folder to read" (round 34): that line is the real path,
+    // never the ledger spelling.
+    expect((await ui.find({ type: 'Text', text: /^\s*C:\/work\/nice-name\s*$/ })) === undefined).toBe(true)
     await ui.unmount()
   })
 })

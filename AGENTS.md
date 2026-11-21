@@ -41,6 +41,8 @@ DESIGN.md round 31, `src/i18n.ts`), as the first step toward wide use, and the p
 easier to read: groups, one card per result, times, session tags, theme colours, an empty-state guide and a
 count-only "answers to review" notification (round 32, `tests/panes.test.ts`). On 2026-11-21 both panes were
 seen in a live session (round 33): they draw as meant, except that ⏸ covered the next cell, so it became ✗ (299 tests).
+The same day the panes were fitted to about 45 columns, the width a default terminal window gives them (round 34:
+one time per line, values on their own lines, long fixed texts cut in the tables; 303 tests).
 Next: one-line marketplace install, the version-gate decision, a demo, macOS, then the publishing steps in STRUCTURE.md.
 
 ## How to work here

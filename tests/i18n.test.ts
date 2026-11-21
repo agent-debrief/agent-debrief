@@ -101,7 +101,7 @@ describe('language: the brief and the map', () => {
     done: 1,
     running: 0,
     remaining: 1,
-    rows: [{ peer: '(폴더 모름)', status: '검토 끝 (그 뒤 새 답 있음)', partial: false, overflow: false, confirmed: [{ session: 'svc', claim: '(주장 #2)', evidence: '근거 없음', reason: '검토 결과 형식 오류' }], needsCheck: [], dismissed: [] }],
+    rows: [{ peer: '(폴더 모름)', status: '검토 끝 (그 뒤 새 답 있음)', partial: false, overflow: false, confirmed: [{ session: 'svc', claim: '(주장 #0)', evidence: '근거 없음', reason: '검토 결과 형식 오류' }], needsCheck: [], dismissed: [] }],
     candidates: [{ bundleKey: 'k', peer: 'svc', target: '', refusal: '홈 폴더', note: '지난 run: 보여 준 뒤 바뀜', willRun: false }],
   }
 
@@ -110,11 +110,11 @@ describe('language: the brief and the map', () => {
       setLang('en')
       const out = briefLines(brief).lines.join('\n')
       expect(HANGUL.test(out)).toBe(false)
-      expect(out.includes(' — home folder')).toBe(true)
-      expect(out.includes('(last run: changed after it was shown)')).toBe(true)
-      expect(out.includes('(folder unknown) · ✅1 ❓0 ❌0')).toBe(true)
-      expect(out.includes('reviewed (a newer answer arrived since)')).toBe(true)
-      expect(out.includes('“(claim #2)” — no evidence · the review result was in the wrong format')).toBe(true)
+      expect(out.includes(' ✗ svc\n     home folder\n')).toBe(true)
+      expect(out.includes('     (last run: changed after it was shown)')).toBe(true)
+      expect(out.includes('(folder unknown)\n✅1 ❓0 ❌0')).toBe(true)
+      expect(out.includes('reviewed, then a new answer')).toBe(true)
+      expect(out.includes('    • “(claim #0)”\n      no evidence\n      review result in the wrong format\n')).toBe(true)
     } finally {
       setLang('en')
     }
@@ -124,9 +124,9 @@ describe('language: the brief and the map', () => {
     try {
       setLang('ko')
       const out = briefLines(brief).lines.join('\n')
-      expect(out.includes(' — 홈 폴더')).toBe(true)
-      expect(out.includes('(지난 run: 보여 준 뒤 바뀜)')).toBe(true)
-      expect(out.includes('“(주장 #2)” — 근거 없음 · 검토 결과 형식 오류')).toBe(true)
+      expect(out.includes(' ✗ svc\n     홈 폴더\n')).toBe(true)
+      expect(out.includes('     (지난 run: 보여 준 뒤 바뀜)')).toBe(true)
+      expect(out.includes('    • “(주장 #0)”\n      근거 없음\n      검토 결과 형식 오류\n')).toBe(true)
     } finally {
       setLang('en')
     }
@@ -137,12 +137,14 @@ describe('language: the brief and the map', () => {
       setLang('en')
       const words: BriefView = {
         ...brief,
-        rows: [{ peer: '실패', status: '검토 끝', partial: false, overflow: false, confirmed: [{ session: '실패', claim: '검토 끝', evidence: 'src/a.ts:1', reason: '근거 없음 아님' }], needsCheck: [], dismissed: [] }],
+        rows: [{ peer: '실패', status: '검토 끝', partial: false, overflow: false, confirmed: [{ session: '실패', claim: '검토 끝', evidence: 'src/a.ts:1', reason: '근거 없음 아님' }, { session: '실패', claim: 'x', evidence: 'src/a.ts:2', reason: '검토 결과 형식 오류' }], needsCheck: [], dismissed: [] }],
         candidates: [],
       }
       const out = briefLines(words).lines.join('\n')
-      expect(out.includes('실패 · ✅1 ❓0 ❌0')).toBe(true)
-      expect(out.includes('• “검토 끝” — src/a.ts:1 · 근거 없음 아님')).toBe(true)
+      expect(out.includes('실패\n✅2 ❓0 ❌0')).toBe(true)
+      expect(out.includes('• “검토 끝”\n      src/a.ts:1\n      근거 없음 아님\n')).toBe(true)
+      // Only the format-error verdict (claim #0) is labelled: a refuter's reason that spells the code stays as written.
+      expect(out.includes('• “x”\n      src/a.ts:2\n      검토 결과 형식 오류')).toBe(true)
     } finally {
       setLang('en')
     }
@@ -162,14 +164,16 @@ describe('language: the brief and the map', () => {
       setLang('en')
       const en = mapLines(map).join('\n')
       expect(HANGUL.test(en)).toBe(false)
-      expect(en.includes('(earlier session) main ──asked')).toBe(true)
-      expect(en.includes(' · matched by time only')).toBe(true)
+      // sentAt 0 cannot be trusted: no time, the earlier-session mark alone on the asked line.
+      expect(en.includes('main\n ──▶ svc\n     (earlier session)\n')).toBe(true)
+      expect(en.includes('\n     matched by time only\n')).toBe(true)
       expect(en.includes('review: reviewing…')).toBe(true)
       expect(en.includes('✗ not delivered')).toBe(true)
       expect(en.includes('Records not linked: 3')).toBe(true)
       setLang('ko')
       const ko = mapLines(map).join('\n')
-      expect(ko.includes('(이전) main ──부탁')).toBe(true)
+      expect(ko.includes('main\n ──▶ svc\n     (이전)\n')).toBe(true)
+      expect(ko.includes('\n     시각으로만 짝지음\n')).toBe(true)
       expect(ko.includes('검토: 검토 중…')).toBe(true)
       expect(ko.includes('연결 안 된 기록 3개')).toBe(true)
     } finally {

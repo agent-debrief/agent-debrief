@@ -5,7 +5,8 @@ import { describe, expect, test } from 'claude-code/testing'
 import type { BriefView, MapView } from '../types'
 import { resetReady } from '../src/brief/command'
 import { briefBlocks, briefLines, mapBlocks, mapLines, when } from '../src/brief/render'
-import { setLang, t, tf } from '../src/i18n'
+import { label, setLang, t, tf } from '../src/i18n'
+import { cells } from './fixtures/text'
 import { ME, PEER, ROOT, TARGET, world } from './fixtures/world'
 
 /** Local times, so the test reads the same in every time zone. */
@@ -50,24 +51,31 @@ const indexOf = (lines: string[], s: string) => {
   return i
 }
 
+/** Index of the first line that is `run[0]` with the rest of `run` on the lines after it; fails the test when there is none. */
+const runAt = (lines: string[], run: string[]) => {
+  const i = lines.findIndex((_, k) => run.every((r, j) => lines[k + j] === r))
+  if (i < 0) expect(lines).toContain(run.join(' | '))
+  return i
+}
+
 describe('panes: the brief', () => {
   test('times: hh:mm today, MM/DD on another day, the gap from asking to answering; session tags tell sessions apart', () => {
     setLang('en')
     const out = briefLines(brief()).lines.join('\n')
-    expect(out.includes(' ▶ api-server #bbbbbb')).toBe(true)
-    expect(out.includes('asked 14:05 · answered 14:21 (16 min later)')).toBe(true)
-    expect(out.includes('asked 11/19 09:00 · answered 11/19 11:05 (2 h 5 min later)')).toBe(true)
-    expect(out.includes('folder to read: C:/w/api')).toBe(true)
+    const lines = briefLines(brief()).lines
+    // One time per line, and the folder under its label, so a pane about 45 columns wide breaks nothing.
+    runAt(lines, [' ▶ api-server #bbbbbb', '     asked 14:05', '     answered 14:21 (16 min later)', '     folder to read:', '     C:/w/api'])
+    runAt(lines, [' · docs #cccccc', '     asked 11/19 09:00', '     answered 11/19 11:05 (2 h 5 min later)', '     folder to read:', '     C:/w/docs'])
     expect(out.includes('agent-debrief · brief · updated 14:32')).toBe(true)
   })
 
   test('one count: the head says what the sections show (to review = rows that can start, won\'t start apart)', () => {
     setLang('en')
     const lines = briefLines(brief()).lines
-    expect(lines[1]).toBe("Reviewed 1 · reviewing 1 · to review 2 · won't start 1")
+    expect(lines.slice(1, 3)).toEqual(['Reviewed 1 · reviewing 1 · to review 2', "Won't start 1"])
     indexOf(lines, 'To review (2)')
     indexOf(lines, "Won't start (1)")
-    expect(briefLines(brief({ refused: 0 })).lines[1]).toBe('Reviewed 1 · reviewing 1 · to review 2')
+    expect(briefLines(brief({ refused: 0 })).lines.slice(1, 3)).toEqual(['Reviewed 1 · reviewing 1 · to review 2', ''])
   })
 
   test('groups: ▶ rows first under "To review", refusals under "Won\'t start", running reviews with their start time', () => {
@@ -76,9 +84,10 @@ describe('panes: the brief', () => {
     expect(indexOf(lines, 'To review (2)') < indexOf(lines, ' ▶ api-server')).toBe(true)
     expect(indexOf(lines, ' ▶ api-server') < indexOf(lines, ' · docs')).toBe(true)
     expect(indexOf(lines, ' · docs') < indexOf(lines, "Won't start (1)")).toBe(true)
-    indexOf(lines, ' ✗ home #dddddd — home folder')
+    // The reason on the line under the session.
+    runAt(lines, [' ✗ home #dddddd', '     home folder', ''])
     expect(indexOf(lines, 'Reviewing (1)') < indexOf(lines, ' … svc #eeeeee')).toBe(true)
-    indexOf(lines, 'started 14:30')
+    runAt(lines, [' … svc #eeeeee', '     started 14:30'])
   })
 
   test('a running review stays under "Reviewing" when a later run notes it ("last run: reviewing")', () => {
@@ -87,6 +96,8 @@ describe('panes: the brief', () => {
     const lines = briefLines(brief({ candidates: c })).lines
     expect(indexOf(lines, 'Reviewing (1)') < indexOf(lines, ' … svc #eeeeee')).toBe(true)
     indexOf(lines, 'To review (2)')
+    // Its group says it is running: the note is not drawn again under it.
+    expect(lines.some(l => l.includes('(last run'))).toBe(false)
   })
 
   test('the run list ends after the last ▶ row\'s folder line, before the next row', () => {
@@ -94,7 +105,7 @@ describe('panes: the brief', () => {
     const { lines, listChars } = briefLines(brief())
     const text = lines.map(l => `${l}\n`).join('')
     const drawn = text.slice(0, listChars)
-    expect(drawn.endsWith('folder to read: C:/w/api\n')).toBe(true)
+    expect(drawn.endsWith('     folder to read:\n     C:/w/api\n')).toBe(true)
     expect(drawn.includes('docs')).toBe(false)
   })
 
@@ -103,20 +114,22 @@ describe('panes: the brief', () => {
     const cards = briefBlocks(brief()).blocks.filter(b => b.card)
     expect(cards.length).toBe(1)
     const card = cards[0]!.lines.map(l => l.text)
-    expect(card[0]).toBe('api-server #aaaaaa · ✅1 ❓1 ❌0')
-    expect(card[1]).toBe('asked 13:00 · answered 13:30 (30 min later) · reviewed 13:40')
+    expect(card.slice(0, 5)).toEqual(['api-server #aaaaaa', '✅1 ❓1 ❌0', 'asked 13:00', 'answered 13:30 (30 min later)', 'reviewed 13:40'])
+    expect(cards[0]!.lines.slice(0, 2).map(l => l.tone)).toEqual(['head', 'head'])
     expect(card.some(l => l.includes('✅ Confirmed (1)'))).toBe(true)
     expect(card.some(l => l.includes('❓ Needs checking (1)'))).toBe(true)
     expect(card.some(l => l.includes('Dismissed'))).toBe(false)
-    expect(card.some(l => l === '    • “all tests pass” — no evidence · a read-only tool cannot see test results')).toBe(true)
+    // Claim, evidence and reason each on a line of its own: the refuter's words never start after the plugin's.
+    runAt(card, ['    • “all tests pass”', '      no evidence', '      a read-only tool cannot see test results'])
   })
 
   test('an answer matched by time only says so, on its row and on its card', () => {
     setLang('en')
     const b = brief()
     const lines = briefLines(brief({ candidates: b.candidates.map(c => (c.willRun ? { ...c, inferred: true } : c)), rows: b.rows.map(r => ({ ...r, inferred: true })) })).lines
-    indexOf(lines, ' ▶ api-server #bbbbbb · matched by time only')
-    indexOf(lines, 'api-server #aaaaaa · matched by time only · ✅1 ❓1 ❌0')
+    // After the answer it qualifies, as on the map.
+    runAt(lines, [' ▶ api-server #bbbbbb', '     asked 14:05', '     answered 14:21 (16 min later)', '     matched by time only', '     folder to read:'])
+    runAt(lines, ['api-server #aaaaaa', '✅1 ❓1 ❌0 · matched by time only'])
   })
 
   test('tones: verdict groups in success, warning and error; ▶ rows stand out; times and folders in the body colour; hints quiet', () => {
@@ -126,9 +139,22 @@ describe('panes: the brief', () => {
     expect(tone('✅ Confirmed')).toBe('ok')
     expect(tone('❓ Needs checking')).toBe('warn')
     expect(tone(' ▶ api-server')).toBe('run')
-    expect(tone('folder to read: C:/w/api')).toBe('text')
+    expect(tone('folder to read:')).toBe('text')
+    expect(tone('     C:/w/api')).toBe('text')
+    expect(all.find(l => l.text === '     home folder')?.tone).toBe('bad')
+    // A note and the matched mark keep their row's tone.
+    const b = brief()
+    const marked = briefBlocks(brief({ candidates: b.candidates.map(c => ({ ...c, inferred: true, note: c.running ? c.note : '자리 없음' })) })).blocks.flatMap(x => x.lines)
+    const after = (head: string, s: string) => marked.slice(marked.findIndex(l => l.text.startsWith(head))).find(l => l.text === s)?.tone
+    expect(after(' ▶ api-server', '     (over the limit)')).toBe('run')
+    expect(after(' ▶ api-server', '     matched by time only')).toBe('run')
+    expect(after(' · docs', '     (over the limit)')).toBe('text')
+    expect(after(' ✗ home', '     (over the limit)')).toBe('bad')
+    expect(after(' ✗ home', '     matched by time only')).toBe('bad')
     expect(tone('asked 14:05')).toBe('text')
-    expect(tone(t('runHint'))).toBe('dim')
+    // The hint is two lines in the table (45 columns): both quiet.
+    for (const part of t('runHint').split('\n')) expect(all.find(l => l.text === part)?.tone).toBe('dim')
+    expect(t('runHint').split('\n').length).toBe(2)
     expect(tone(' ✗ home')).toBe('bad')
     expect(tone('agent-debrief · brief')).toBe('title')
   })
@@ -164,11 +190,11 @@ describe('panes: the brief', () => {
     try {
       setLang('ko')
       const out = briefLines(brief()).lines.join('\n')
-      expect(out.includes('검토 끝 1개 · 검토 중 1개 · 검토할 답 2개 · 시작하지 않는 답 1개')).toBe(true)
-      expect(out.includes('부탁 14:05 · 답 14:21 (16분 뒤)')).toBe(true)
+      const lines = briefLines(brief()).lines
+      expect(lines.slice(1, 3)).toEqual(['검토 끝 1개 · 검토 중 1개 · 검토할 답 2개', '시작하지 않는 답 1개'])
+      runAt(lines, [' ▶ api-server #bbbbbb', '     부탁 14:05', '     답 14:21 (16분 뒤)', '     읽을 폴더:', '     C:/w/api'])
       expect(out.includes('검토할 답 (2)')).toBe(true)
-      expect(out.includes('읽을 폴더: C:/w/api')).toBe(true)
-      expect(out.includes(' ✗ home #dddddd — 홈 폴더')).toBe(true)
+      runAt(lines, [' ✗ home #dddddd', '     홈 폴더'])
       expect(out.includes('✅ 확인됨 (1)')).toBe(true)
     } finally {
       setLang('en')
@@ -193,11 +219,10 @@ describe('panes: the map', () => {
     const out = mapLines(map)
     expect(out[0]).toBe('agent-debrief · map · updated 14:32')
     expect(out[1]).toBe('this session is #ffffff')
-    expect(out.includes('this session ──asked 14:05──▶ api-server #bbbbbb')).toBe(true)
-    expect(out.includes('     answered 14:21 (16 min later)')).toBe(true)
-    expect(out.includes('     review: ✅2 ❓1 ❌0')).toBe(true)
-    expect(out.includes('     no answer yet')).toBe(true)
-    expect(out.includes('     ✗ not delivered')).toBe(true)
+    // Each side starts a line of its own; the time asked is on the line under the arrow.
+    runAt(out, ['this session', ' ──▶ api-server #bbbbbb', '     asked 14:05', '     answered 14:21 (16 min later)', '     review: ✅2 ❓1 ❌0'])
+    runAt(out, ['this session', ' ──▶ docs #cccccc', '     asked 14:10', '     no answer yet'])
+    runAt(out, ['this session', ' ──▶ peer', '     asked 14:12', '     ✗ not delivered'])
     expect(out.some(l => l.includes('this session #'))).toBe(false)
   })
 
@@ -208,6 +233,8 @@ describe('panes: the map', () => {
     expect(all.find(l => l.text.includes('no answer yet'))?.tone).toBe('warn')
     expect(all.find(l => l.text.includes('not delivered'))?.tone).toBe('bad')
     expect(all.find(l => l.text.includes('review: ✅2'))?.tone).toBe('text')
+    const inferred = mapBlocks({ ...map, edges: [{ ...map.edges[0]!, inferred: true }] }).flatMap(b => b.lines)
+    expect(inferred.find(l => l.text === '     matched by time only')?.tone).toBe('ok')
   })
 
   test('no arrows: the map says so, and map all still shows the unlinked count', () => {
@@ -221,8 +248,20 @@ describe('panes: the map', () => {
     setLang('en')
     const bad: MapView = { at: NOW, sessions: 2, edges: [{ from: 'main', to: 'x', sentAt: 9e15, undelivered: true, inferred: false, old: false, fromSelf: true }] }
     const out = mapLines(bad)
-    expect(out.includes('this session ──asked──▶ x')).toBe(true)
-    expect(out.some(l => l.includes('NaN'))).toBe(false)
+    runAt(out, ['this session', ' ──▶ x', '     ✗ not delivered'])
+    expect(out.some(l => l.includes('NaN') || l.includes('asked'))).toBe(false)
+  })
+
+  test('an earlier ID of this session: "(earlier session)" ends the asked line, after the time, in both languages', () => {
+    const old: MapView = { at: NOW, sessions: 2, edges: [{ from: 'main', to: 'docs', sentAt: at(18, 9, 1), answeredAt: at(18, 9, 30), undelivered: false, inferred: false, old: true, fromTag: 'aaaaaa', toTag: 'cccccc' }] }
+    try {
+      setLang('en')
+      runAt(mapLines(old), ['main #aaaaaa', ' ──▶ docs #cccccc', '     asked 11/18 09:01 (earlier session)', '     answered 11/18 09:30 (29 min later)'])
+      setLang('ko')
+      runAt(mapLines(old), ['main #aaaaaa', ' ──▶ docs #cccccc', '     부탁 11/18 09:01 (이전)', '     답 11/18 09:30 (29분 뒤)'])
+    } finally {
+      setLang('en')
+    }
   })
 
   test('dates: another day is drawn with its date', () => {
@@ -236,11 +275,9 @@ describe('panes: the map', () => {
       const out = mapLines(map)
       expect(out[0]).toBe('agent-debrief · 협업 지도 · 14:32 갱신')
       expect(out[1]).toBe('이 세션은 #ffffff')
-      expect(out.includes('이 세션 ──부탁 14:05──▶ api-server #bbbbbb')).toBe(true)
-      expect(out.includes('     답 14:21 (16분 뒤)')).toBe(true)
-      expect(out.includes('     검토: ✅2 ❓1 ❌0')).toBe(true)
-      expect(out.includes('     아직 답 없음')).toBe(true)
-      expect(out.includes('     ✗ 전달 안 됨')).toBe(true)
+      runAt(out, ['이 세션', ' ──▶ api-server #bbbbbb', '     부탁 14:05', '     답 14:21 (16분 뒤)', '     검토: ✅2 ❓1 ❌0'])
+      runAt(out, ['이 세션', ' ──▶ docs #cccccc', '     부탁 14:10', '     아직 답 없음'])
+      runAt(out, ['이 세션', ' ──▶ peer', '     부탁 14:12', '     ✗ 전달 안 됨'])
     } finally {
       setLang('en')
     }
@@ -384,5 +421,154 @@ describe('panes: through the plugin', () => {
     expect(cards.length).toBe(1)
     expect(cards[0]?.text.includes('✅0 ❓0 ❌1')).toBe(true)
     await ui.unmount()
+  })
+})
+
+describe('panes: about 45 columns wide (a default terminal window, seen 2026-11-21)', () => {
+  const COLS = 45
+  /** A card's rounded border and its padding take two columns on each side (hooks/register.tsx). */
+  const CARD = COLS - 4
+  const LONG = 'C:/very/long/path/of/a/folder/that/runs/past/the/edge/of/a/narrow/pane'
+  const T = 'abcdef'
+  const NOTES = ['검토 끝 (그 뒤 새 답 있음)', '시간 지남 (실패)', '실패', ...['검토 중', '보여 준 뒤 바뀜', '자리 없음', '시작 실패'].map(x => `지난 run: ${x}`)]
+  const REFUSALS = ['실제 경로 없음', '금지 이름', '드라이브 맨 위', '홈 폴더', '@ 있음', '이상한 글자', '홈들의 부모', '부탁한 쪽과 겹침', '폴더 모름', '폴더가 바뀜', '시스템 폴더']
+  const STATUSES = ['검토 끝', '검토 끝 (그 뒤 새 답 있음)', '시간 지남 (실패)', '실패', '시작 실패']
+  /** Two-digit counts, times on another day (NOW is the 20th), the longest gap that stays in hours (23 h 59 min). */
+  const asked = at(18, 9, 1)
+  const answered = at(19, 9, 0)
+  /** A claim the answering session wrote, longer than the pane: the one verdict value here that may wrap. */
+  const LONG_CLAIM = 'returns 429 after the fifth failed login in a row, see the handler'
+  /** A reason the refuter wrote, longer than a card. */
+  const LONG_REASON = 'the handler returns 429 only after the fifth failure within the window'
+  const v = (n: number, claim: string, evidence = '근거 없음', reason = '검토 결과 형식 오류') => Array.from({ length: n }, () => ({ session: 'svc', claim, evidence, reason }))
+  const wide: BriefView = {
+    at: NOW,
+    done: 10,
+    running: 10,
+    remaining: 10,
+    refused: 10,
+    rows: STATUSES.map((status, i) => ({
+      peer: i === 0 ? '(폴더 모름)' : 'api-server',
+      status,
+      partial: true,
+      overflow: true,
+      confirmed: v(10, LONG_CLAIM, 'src/auth.ts:88', 'r'),
+      // The format-error verdict is the plugin's own words throughout (result.ts): measured like any fixed line.
+      needsCheck: [...v(1, '(주장 #0)'), ...v(9, '(주장 #12)', '근거 없음', LONG_REASON)],
+      dismissed: v(10, 'c', 'docs/a.md:1', 'no such line'),
+      askedAt: asked,
+      answeredAt: answered,
+      reviewedAt: at(19, 23, 59),
+      sessionTag: T,
+      inferred: true,
+    })),
+    candidates: [
+      { bundleKey: 'r', peer: 'api-server', target: LONG, willRun: true, inferred: true, note: NOTES[0], askedAt: asked, answeredAt: answered, sessionTag: T },
+      ...NOTES.map((note, i) => ({ bundleKey: `n${i}`, peer: 'docs-site', target: 'C:/w/docs-site', willRun: false, inferred: true, note, askedAt: asked, answeredAt: answered, sessionTag: T })),
+      ...REFUSALS.map((refusal, i) => ({ bundleKey: `x${i}`, peer: 'home', target: '', refusal, willRun: false, inferred: true, note: NOTES[i % NOTES.length], askedAt: asked, answeredAt: answered, sessionTag: T })),
+      { bundleKey: 's', peer: 'svc', target: 'C:/w/svc', note: '지난 run: 검토 중', running: true, willRun: false, inferred: true, askedAt: asked, answeredAt: answered, startedAt: at(19, 23, 59), sessionTag: T },
+    ],
+    listId: 'list45',
+  }
+  const wideMap: MapView = {
+    at: NOW,
+    sessions: 4,
+    selfTag: T,
+    unlinked: 10,
+    edges: [
+      { from: 'main', to: 'api-server', sentAt: asked, answeredAt: answered, undelivered: false, inferred: true, old: true, review: '✅10 ❓10 ❌10', fromTag: T, toTag: T },
+      ...['검토 중…', '시간 지남 (실패)', '실패'].map(review => ({ from: 'main', to: 'svc', sentAt: asked, answeredAt: answered, undelivered: false, inferred: true, old: false, review, fromSelf: true, toTag: T })),
+      { from: 'docs-site', to: 'main', sentAt: asked, undelivered: false, inferred: false, old: false, fromTag: T, toSelf: true },
+      { from: 'main', to: 'worker', sentAt: asked, undelivered: true, inferred: false, old: true, fromTag: T },
+    ],
+  }
+  /** The stored `run` line is written in the language of the run that wrote it. */
+  const withNote = (): BriefView => ({ ...wide, runNote: tf('runNote', 10, 10, 10) })
+
+  /** Lines that may run past the pane: only those holding a long value the plugin does not write (the path, the claim). */
+  const exempt = (s: string) => s.trim() === LONG || s.includes(LONG_CLAIM) || s.includes(LONG_REASON)
+  const tooWide = (lines: { text: string; card?: boolean }[]) =>
+    lines.filter(l => !exempt(l.text) && cells(l.text) > (l.card ? CARD : COLS)).map(l => `${cells(l.text)}${l.card ? ' (card)' : ''} ${l.text}`)
+  const flat = (blocks: { lines: { text: string }[]; card?: boolean }[]) => blocks.flatMap(b => b.lines.map(l => ({ text: l.text, card: b.card })))
+
+  test('every fixed line of the brief and the map fits, in English and in Korean; a long folder path starts its own line', () => {
+    try {
+      for (const lang of ['en', 'ko'] as const) {
+        setLang(lang)
+        const all = [
+          ...flat(briefBlocks(withNote()).blocks),
+          ...flat(briefBlocks(null).blocks),
+          ...flat(briefBlocks({ ...wide, rows: [], candidates: [] }).blocks),
+          ...flat(mapBlocks(wideMap)),
+          ...flat(mapBlocks(null)),
+          ...flat(mapBlocks({ at: NOW, sessions: 1, edges: [], unlinked: 10 })),
+        ]
+        expect(tooWide(all)).toEqual([])
+        // A value that may wrap begins a line: the path alone under its label, never after it.
+        const lines = all.map(l => l.text)
+        const path = lines.indexOf(`     ${LONG}`)
+        expect(path > 0 && lines[path - 1] === `     ${t('reads')}`).toBe(true)
+        expect(lines.some(l => l.includes(LONG) && l.trim() !== LONG)).toBe(false)
+        // A long claim starts its verdict line, right after the bullet.
+        expect(lines.filter(l => l.includes(LONG_CLAIM)).every(l => l === `    • “${LONG_CLAIM}”`)).toBe(true)
+        // A long reason after a plugin claim and evidence starts its own line too.
+        expect(lines.filter(l => l.includes(LONG_REASON)).every(l => l === `      ${LONG_REASON}`)).toBe(true)
+        // The widest time line is drawn: another day and 23 h 59 min.
+        expect(lines.includes(`     ${tf('answeredAt', when(answered, NOW), answered - asked)}`)).toBe(true)
+        expect(when(answered, NOW).includes('/')).toBe(true)
+        // Every stored code these panes draw is a measured line of its own, so none escapes the check.
+        const missing = [
+          ...NOTES.map(n => `     (${label(n)})`),
+          ...REFUSALS.map(r => `     ${label(r)}`),
+          ...STATUSES.slice(1).map(s => label(s)),
+        ].filter(l => !lines.includes(l))
+        expect(missing).toEqual([])
+        // An earlier ID's arrow: the time asked, then the mark, on one line.
+        expect(lines.includes(`     ${tf('askedAt', when(asked, NOW))} ${t('earlier')}`)).toBe(true)
+      }
+    } finally {
+      setLang('en')
+    }
+  })
+
+  const PANE45 = (requestId: string) =>
+    ({ plugin: 'agent-debrief', surface: 'terminal', component: 'Pane', requestId, props: { title: 't', isFocused: false, bodyColumns: COLS, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} } }) as never
+  type Found = { text: string; props: Record<string, unknown>; children: unknown[] }
+  /** Each drawn Text, and whether it sits in a bordered card. */
+  const drawnLines = async (ui: { findAll: (q: { type: string }) => Promise<Found[]> }) => {
+    // A card's children are its Text rows as plain data: their own string children are the row's text.
+    const rowText = (c: unknown) => ((c as { children?: unknown[] }).children ?? []).filter(x => typeof x === 'string').join('')
+    const cardTexts = new Set(
+      (await ui.findAll({ type: 'Box' }))
+        .filter(b => b.props.borderStyle === 'round')
+        .flatMap(b => b.children.map(rowText)),
+    )
+    return (await ui.findAll({ type: 'Text' })).map(x => ({ text: x.text, card: cardTexts.has(x.text) }))
+  }
+  const mounted = async ($: any, on: any) => {
+    resetReady()
+    world(on, { state: { brief: withNote(), map: wideMap } })
+    const out: { text: string; card?: boolean }[] = []
+    for (const id of ['debrief-brief', 'debrief-map']) {
+      const ui = await $.ui.mount(PANE45(id))
+      out.push(...(await drawnLines(ui)))
+      await ui.unmount()
+    }
+    return out
+  }
+
+  test('both panes mounted 45 columns wide: no drawn line is wider than the pane, a card\'s line than the card', async ($, on) => {
+    const out = await mounted($, on)
+    expect(out.length > 100).toBe(true)
+    expect(out.some(l => l.card)).toBe(true)
+    expect(out.some(l => l.text.includes(t('toReviewHead')))).toBe(true)
+    expect(tooWide(out)).toEqual([])
+  })
+
+  test('Korean: both panes mounted 45 columns wide', { options: { language: 'ko' } }, async ($, on) => {
+    const out = await mounted($, on)
+    expect(out.some(l => l.card)).toBe(true)
+    expect(out.some(l => l.text.includes('검토할 답 ('))).toBe(true)
+    expect(tooWide(out)).toEqual([])
   })
 })

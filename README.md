@@ -85,14 +85,23 @@ its session id (`#3f2a1c`), and says when you asked, when the answer came and ho
 A result card looks like this (drawn in a rounded box, the groups in green, yellow and red):
 
 ```
-api-server #7c41d2 · ✅1 ❓1 ❌1
-asked 13:00 · answered 13:30 (30 min later) · reviewed 13:40
+api-server #7c41d2
+✅1 ❓1 ❌1
+asked 13:00
+answered 13:30 (30 min later)
+reviewed 13:40
   ✅ Confirmed (1)
-    • “returns 429 after a failed login” — src/auth.ts:88 · the handler returns 429 on the sixth failure
+    • “returns 429 after a failed login”
+      src/auth.ts:88
+      the handler returns 429 on the sixth failure
   ❓ Needs checking (1)
-    • “all tests pass” — no evidence · a read-only tool cannot see test results
+    • “all tests pass”
+      no evidence
+      a read-only tool cannot see test results
   ❌ Dismissed (1)
-    • “added the v2 command to the install guide” — docs/install.md:1-40 · no v2 command in that range
+    • “added the v2 command to the install guide”
+      docs/install.md:1-40
+      no v2 command in that range
 ```
 
 The text in quotes is the answering session's own words. The map names this session once at the top
@@ -102,11 +111,15 @@ and draws one arrow per exchange:
 agent-debrief · map · updated 14:32
 this session is #e81c03
 
-this session ──asked 13:00──▶ api-server #7c41d2
+this session
+ ──▶ api-server #7c41d2
+     asked 13:00
      answered 13:30 (30 min later)
      review: ✅1 ❓1 ❌1
 
-this session ──asked 14:28──▶ worker #55aa10
+this session
+ ──▶ worker #55aa10
+     asked 14:28
      no answer yet
 ```
 
