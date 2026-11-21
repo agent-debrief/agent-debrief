@@ -9,6 +9,7 @@ import { cleanChars } from '../ledger/text'
 import type { LabelCode } from '../i18n'
 import { fingerprint, readMsgs, resolveTarget } from '../verify/run'
 import { isFull, mem } from '../verify/state'
+import { asName, namer, requestOf, sessionNames } from './names'
 
 type $ = EngineInterface
 
@@ -25,14 +26,24 @@ const lastName = (p: string | null | undefined) => {
 /** The first characters of a session id: enough to tell two sessions in one folder apart. */
 const tagOf = (session: string) => cleanChars(session).slice(0, 6)
 
-/** When a bundle's first request was sent (0 when it has none). */
+/**
+ * When a bundle's first request was sent (0 when it has none): the request the bundle is keyed by (its first by
+ * receive time), the same one the request line shows (before round 35 the earliest send time of any request). The
+ * ledger can be forged: a forged send or receipt can still become that request (SECURITY.md "Known limits").
+ */
 const firstSentAt = (b: Bundle) => {
-  const t = b.requests.reduce((m, l) => Math.min(m, l.s.at), Infinity)
-  return Number.isFinite(t) ? t : 0
+  const t = b.requests[0]?.s.at
+  return typeof t === 'number' && Number.isFinite(t) ? t : 0
 }
 
-/** The times and session tag the panes draw for a bundle. */
-const timesOf = (b: Bundle) => ({ askedAt: firstSentAt(b), answeredAt: b.lastAnswerAt, sessionTag: tagOf(b.answerer), inferred: b.inferred })
+/** A session's name as the panes draw it, or undefined (folder and tag then). */
+type NameOf = (session: string) => string | undefined
+
+/** The times, the answering session's tag and name, and the first request the panes draw for a bundle. */
+const timesOf = (b: Bundle, nameOf: NameOf) => {
+  const name = nameOf(b.answerer)
+  return { askedAt: firstSentAt(b), answeredAt: b.lastAnswerAt, sessionTag: tagOf(b.answerer), inferred: b.inferred, ...(name ? { sessionName: name } : {}), ...requestOf(b) }
+}
 
 /** A running review's row: its flag, or (values written before the flag) its note. */
 export const isRunningRow = (c: CandidateRow): boolean => c.running === true || c.note === '검토 중'
@@ -72,14 +83,16 @@ export async function rowsFor($: $, session: string, msgs: Msg[], now: number): 
   return { rows, computed }
 }
 
-const reviewable = (s: Status) => s === 'none' || s === 'failed' || s === 'stale' || s === 'done-new'
+/** A bundle `run` could start: never reviewed, failed, timed out, or reviewed before a newer answer. */
+export const reviewable = (s: Status): boolean => s === 'none' || s === 'failed' || s === 'stale' || s === 'done-new'
 
 export type Built = { brief: BriefView; shown: ShownItem[] }
 
 /** Builds the brief pane value and the list a later /debrief run may start from. */
 export async function buildBrief($: $, session: string, askerRoot: string, now: number, listId: string): Promise<Built> {
   const msgs = await readMsgs($)
-  const { rows } = await rowsFor($, session, msgs, now)
+  const { rows, computed } = await rowsFor($, session, msgs, now)
+  const nameOf = namer(sessionNames(computed.links), tagOf)
   const peerName = (b: Bundle) => lastName(b.answers.find(a => a.s)?.s?.cwd ?? b.requests[0]?.r.cwd)
   const candidates: { row: CandidateRow; item?: ShownItem }[] = []
   const NOTE: Partial<Record<Status, LabelCode>> = { stale: '시간 지남 (실패)', failed: '실패', 'done-new': '검토 끝 (그 뒤 새 답 있음)' }
@@ -88,7 +101,7 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
     const t = await resolveTarget($, r.bundle, askerRoot)
     const own = Object.values(mem.reviews).find(x => isFull(x) && x.bundleKey === r.bundle.bundleKey) as { startedAt?: number } | undefined
     const startedAt = own?.startedAt ?? r.rev?.startedAt
-    const row: CandidateRow = { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.ok ? t.target : '', note: '검토 중' satisfies LabelCode, willRun: false, running: true, ...timesOf(r.bundle) }
+    const row: CandidateRow = { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.ok ? t.target : '', note: '검토 중' satisfies LabelCode, willRun: false, running: true, ...timesOf(r.bundle, nameOf) }
     if (typeof startedAt === 'number') row.startedAt = startedAt
     runningRows.push(row)
   }
@@ -96,8 +109,8 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
     const t = await resolveTarget($, r.bundle, askerRoot)
     const note = NOTE[r.status]
     const row: CandidateRow = t.ok
-      ? { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.target, willRun: false, ...timesOf(r.bundle) }
-      : { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: '', refusal: t.refusal, willRun: false, ...timesOf(r.bundle) }
+      ? { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: t.target, willRun: false, ...timesOf(r.bundle, nameOf) }
+      : { bundleKey: r.bundle.bundleKey, peer: peerName(r.bundle), target: '', refusal: t.refusal, willRun: false, ...timesOf(r.bundle, nameOf) }
     if (note) row.note = note
     candidates.push(t.ok ? { row, item: { bundleKey: r.bundle.bundleKey, target: t.target, fingerprint: r.fp, lastAnswerAt: r.bundle.lastAnswerAt } } : { row })
   }
@@ -117,7 +130,7 @@ export async function buildBrief($: $, session: string, askerRoot: string, now: 
         confirmed: vs.filter(v => v.verdict === 'confirmed').map(v => toLine(r.bundle, v)),
         needsCheck: vs.filter(v => v.verdict === 'needs-check').map(v => toLine(r.bundle, v)),
         dismissed: vs.filter(v => v.verdict === 'dismissed').map(v => toLine(r.bundle, v)),
-        ...timesOf(r.bundle),
+        ...timesOf(r.bundle, nameOf),
       }
       if (typeof r.rev?.finishedAt === 'number') row.reviewedAt = r.rev.finishedAt
       return row
@@ -179,6 +192,7 @@ export async function buildMap($: $, session: string, root: string, now: number,
   }
   const talkedWith = new Set<string>()
   const links = computeLinks(msgs)
+  const messageName = namer(sessionNames(links), tagOf)
   const linkedSent = new Set(links.map(l => l.s.key))
   for (const l of links) {
     if (l.s.session === session) talkedWith.add(l.r.session)
@@ -221,6 +235,10 @@ export async function buildMap($: $, session: string, root: string, now: number,
       fromSelf: b.asker === session,
       toSelf: b.answerer === session,
     }
+    const fromName = messageName(b.asker)
+    const toName = messageName(b.answerer)
+    if (fromName) edge.fromName = fromName
+    if (toName) edge.toName = toName
     if (b.lastAnswerAt) edge.answeredAt = b.lastAnswerAt
     if (review) edge.review = review
     edges.push(edge)
@@ -228,11 +246,16 @@ export async function buildMap($: $, session: string, root: string, now: number,
   for (const m of msgs) {
     // A send reported not delivered that still linked did arrive (§② 1): its exchange is drawn above.
     if (m.kind === 'sent' && m.delivery?.isDelivered === false && !linkedSent.has(m.key)) {
-      edges.push({ from: display(m.session), to: cleanChars(m.toName ?? '?').slice(0, 40), sentAt: m.at, undelivered: true, inferred: false, old: isEarlierSelf(m.session), fromTag: tagOf(m.session), fromSelf: m.session === session })
+      const edge: MapEdge = { from: display(m.session), to: asName(m.toName) ?? '?', sentAt: m.at, undelivered: true, inferred: false, old: isEarlierSelf(m.session), fromTag: tagOf(m.session), fromSelf: m.session === session }
+      const fromName = messageName(m.session)
+      if (fromName) edge.fromName = fromName
+      edges.push(edge)
     }
   }
   edges.sort((a, b) => a.sentAt - b.sentAt)
   const view: MapView = { at: now, sessions: new Set(msgs.map(m => m.session)).size, edges, selfTag: tagOf(session) }
+  const selfName = messageName(session)
+  if (selfName) view.selfName = selfName
   if (all) view.unlinked = unlinked
   return view
 }

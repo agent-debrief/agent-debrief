@@ -20,6 +20,12 @@ export function cells(s: string): number {
       (c >= 0xfe30 && c <= 0xfe4f) ||
       (c >= 0xff00 && c <= 0xff60) ||
       (c >= 0xffe0 && c <= 0xffe6) ||
+      (c >= 0xa960 && c <= 0xa97f) ||
+      (c >= 0xd7b0 && c <= 0xd7ff) ||
+      (c >= 0x20000 && c <= 0x3fffd) ||
+      (c >= 0x17000 && c <= 0x18aff) ||
+      (c >= 0x1b000 && c <= 0x1b2ff) ||
+      (c >= 0xfe10 && c <= 0xfe19) ||
       /\p{Emoji_Presentation}/u.test(ch)
     n += wide ? 2 : 1
   }

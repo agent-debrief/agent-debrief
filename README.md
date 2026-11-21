@@ -72,22 +72,49 @@ The refuter's claims and reasons are its own words and are not translated.
 | `/debrief clean` | Deletes this session's records and every record older than 14 days. A review still running keeps its records, and the list of refuter ids is kept. |
 | `/debrief clean all` | Deletes everything this plugin keeps in the ledger. |
 
-Notifications carry counts only: when more answers can be reviewed than before
-(`agent-debrief: 1 answer to review — type /debrief`), and when a review finishes
-(`agent-debrief: review done ✅1 ❓1 ❌0`). The claims, evidence and reasons are drawn in the panel,
-never in the conversation, so your main session's model does not read them by accident. In the
-session that answered, a follow-up question can count as an answer to its own reply.
+Notifications carry counts only. They come at two moments:
+
+- When a turn of your main session ends and an answer to review has come in that you have not
+  been told about yet: `agent-debrief: 2 answers to review — type /debrief` (the number counts
+  every answer waiting). An answer counts as told once a notification counted it, once you typed
+  `/debrief` and its brief was shown in the panel, or when it was already there as the session
+  started. `/debrief run`, `map` and `clean`, a `/debrief` whose panel could not be shown, and
+  another plugin's `/debrief` do not count. A new answer in an exchange you were
+  told about (a correction, for example) is told again, also one that came while its exchange was
+  under review (at the next turn).
+- When a review finishes: `agent-debrief: review done ✅1 ❓1 ❌0`, or `agent-debrief: a review
+  failed`. A failed review goes back to the answers to review; it brings no "answers to review"
+  notification of its own.
+
+Rarely one notification too many can come (for example right after the plugin is reloaded). A
+new answer is told when the next turn ends, unless that count fails (then at a later turn), the
+plugin could not keep its list of told answers before a reload, or the ledger was tampered with
+(see [SECURITY.md](SECURITY.md)).
+
+The status line under the prompt keeps the same count while answers wait
+(`agent-debrief: 2 answers to review · /debrief`) and clears when none is left. A ledger or
+agent-list warning there stays, with the count after it. An open brief keeps the rows you saw
+until you type `/debrief` again, so its head can show fewer than the status line after a new
+answer. In the session that answered, a follow-up question can count as an answer to its own
+reply, so that session's status line can show it too.
+
+The claims, evidence and reasons are drawn in the panel, never in the conversation, so your
+main session's model does not read them by accident.
 
 The brief groups what it shows: the answers `/debrief run` would review now (▶) or on a later run (·),
 each with the folder the refuter will read, the ones it won't start and why, the reviews still running, and one card per
-finished review. Every row names the answering session by its folder and the first characters of
-its session id (`#3f2a1c`), and says when you asked, when the answer came and how long it took.
+finished review. Every row names the answering session by its message name, the one `ListAgents`
+lists and SendMessage takes (`api-server-7c`; two sessions with one name get the first characters
+of their session id after it, all but the one seen last, and a session whose name is not known yet shows its folder and
+`#3f2a1c`). It says when you asked, what you asked (the first request on one line, `(+1)` when
+there were more), when the answer came and how long it took.
 A result card looks like this (drawn in a rounded box, the groups in green, yellow and red):
 
 ```
-api-server #7c41d2
+api-server-7c
 ✅1 ❓1 ❌1
 asked 13:00
+> Make the login handler return 429.
 answered 13:30 (30 min later)
 reviewed 13:40
   ✅ Confirmed (1)
@@ -109,16 +136,16 @@ and draws one arrow per exchange:
 
 ```
 agent-debrief · map · updated 14:32
-this session is #e81c03
+this session is main-e8
 
 this session
- ──▶ api-server #7c41d2
+ ──▶ api-server-7c
      asked 13:00
      answered 13:30 (30 min later)
      review: ✅1 ❓1 ❌1
 
 this session
- ──▶ worker #55aa10
+ ──▶ worker-55
      asked 14:28
      no answer yet
 ```

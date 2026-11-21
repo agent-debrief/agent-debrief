@@ -43,6 +43,9 @@ count-only "answers to review" notification (round 32, `tests/panes.test.ts`). O
 seen in a live session (round 33): they draw as meant, except that ⏸ covered the next cell, so it became ✗ (299 tests).
 The same day the panes were fitted to about 45 columns, the width a default terminal window gives them (round 34:
 one time per line, values on their own lines, long fixed texts cut in the tables; 303 tests).
+Then sessions were named by their message name (the one ListAgents lists and SendMessage takes, read from the
+engine's envelope), each row and card shows the first request on one line, and the status line keeps the count of
+answers to review (round 35, `src/brief/names.ts`, `src/brief/status.ts`, `tests/names.test.ts`; 353 tests).
 Next: one-line marketplace install, the version-gate decision, a demo, macOS, then the publishing steps in STRUCTURE.md.
 
 ## How to work here

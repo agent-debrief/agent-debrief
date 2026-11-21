@@ -413,7 +413,8 @@ describe('panes: through the plugin', () => {
     const ui = await $.ui.mount({ plugin: 'agent-debrief', surface: 'terminal', component: 'Pane', requestId: 'debrief-brief', props: { title: 't', isFocused: false, bodyColumns: 120, placement: 'dock', scroll: { offset: 0, bodyRows: 60 }, view: {} } } as never)
     const title = await ui.find({ type: 'Text', text: /agent-debrief · brief · updated/ })
     expect(title?.props.color).toBe('claude')
-    const run = await ui.find({ type: 'Text', text: /▶ \S+ #/ })
+    // The ▶ row (its session drawn by name since round 35, folder and tag before).
+    const run = await ui.find({ type: 'Text', text: /^ ▶ \S+/ })
     expect(run?.props.color).toBe('suggestion')
     const dismissed = await ui.find({ type: 'Text', text: /❌ Dismissed \(1\)/ })
     expect(dismissed?.props.color).toBe('error')

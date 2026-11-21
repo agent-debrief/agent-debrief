@@ -6,7 +6,7 @@ import { REV, isLive } from '../ledger/entries'
 import { storeGet } from '../ledger/store'
 import { updateRev } from './state'
 import { addRefuter, checkSession, ensureLoaded, expireStale, isFull, isStarting, loadLedgerIds, mem, persist, writeRef } from './state'
-import { t } from '../i18n'
+import { statusWarning } from '../brief/status'
 
 type $ = EngineInterface
 
@@ -41,11 +41,8 @@ async function ledgerEnded($: $, rid: string): Promise<boolean> {
 function warnList($: $): void {
   if (listWarned) return
   listWarned = true
-  try {
-    $.ui.status(t('listFailed'))
-  } catch {
-    // best effort
-  }
+  // Best effort: statusWarning never throws.
+  statusWarning($, 'listFailed')
 }
 
 /** Fails closed: an exception means "unknown". */

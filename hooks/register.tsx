@@ -73,6 +73,8 @@ export const register: Register = (on, options) => {
     await tick($)
     await prune($, await $.clock.now()).catch(() => {})
     await refreshViews($)
+    // The status line's count for answers already waiting (a resumed session); shown there, they count as notified.
+    void readyNotice($, { as: 'shown' })
     return next(e)
   })
 
@@ -178,6 +180,8 @@ export const register: Register = (on, options) => {
       if (done) {
         await notify($, done.failed ? failedNotice() : notifyText(done.counts))
         await refreshViews($)
+        // A failed review is to review again: the status line's count follows (quietly: never a notification).
+        void readyNotice($, { as: 'quiet' })
       }
     } catch {
       // The review stays as it was; its time limit turns it into failed.

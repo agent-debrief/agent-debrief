@@ -118,7 +118,10 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   your main conversation. If this check fails, the refuter's call is refused, not allowed.
 - **Short notifications.** Notifications and toasts carry counts only (60 characters at
   most), never message text, claims or reasons. That includes the one that says how many
-  answers wait for review.
+  answers wait for review. The status line under the prompt carries the same count, after
+  any ledger or agent-list warning (fixed texts of the plugin, kept as a code and drawn in the
+  shown language; no 60-character limit there). Session names and the text you asked are drawn in the panels only, never in the
+  conversation, a notification or the status line.
 
 ## Known limits
 
@@ -137,11 +140,36 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   panel, with a folder of its choosing; the panel shows that folder before you run a
   review, and the folder rules above still apply. A forged entry can also make the panel
   show a review result that no refuter produced, and can make the count-only "answers to
-  review" notification appear, which only points you to `/debrief`. It cannot make the plugin hide lines in
-  your conversation or block your messages to other sessions: those checks use only refuter
-  ids that Claude Code itself lists or that this session started. It can, however, name
-  one of your own subagents that has already left Claude Code's list as a refuter; that
+  review" notification and status-line count appear, which only point you to `/debrief`. It can
+  also hold that notification back (an entry dated far ahead keeps an exchange's latest answer
+  time fixed, so a real follow-up answer in it is not told; the status line still counts the
+  exchange) or bring it back at every turn (an entry whose time keeps changing). The
+  session names the panels show come from the ledger too (the sender name Claude Code writes
+  into each delivered message, else the name a session sent to), so a forged entry can give a
+  session a misleading name; a name is shown as words and never decides what is reviewed.
+  Likewise a forged pair of a send and its receipt can put up to 200 characters of its own
+  into the "what you asked" line of a made-up exchange. Forged entries can also join a real
+  exchange: as one more request (`(+1)`, which the refuter reads with the real ones), or as
+  its first request, either with a receipt dated before the real one or with a sent entry
+  that copies the real request's words under an earlier time and so takes the real receipt.
+  The first request then gives the exchange its asked time and its key, and when the key
+  changes the exchange's earlier review result no longer shows (it looks unreviewed). This
+  follows from how the ledger links and keys exchanges (by times and words any program can
+  write) and was so before the request line existed; telling this session's own sends apart
+  would need them kept outside the ledger. Names are cleaned of invisible characters, but
+  look-alike letters (Cyrillic а, O and 0) can still make a forged name look like another
+  session's, and a forged entry dated in the future can take a real session's name without a
+  tag (the real session then shows it with a tag). A forged entry cannot make the plugin hide
+  lines in your conversation or block your messages to other sessions: those checks use only
+  refuter ids that Claude Code itself lists or that this session started. It can, however,
+  name one of your own subagents that has already left Claude Code's list as a refuter; that
   subagent's late report is then dropped and waking it again is refused.
+- The status line keeps the count of the session ID before `/clear` until the next main
+  turn or `/debrief`, since `/clear` does not start the session again. After a reload of the
+  plugin, a count still running in the module before the reload may write the line once more
+  (not checked whether Claude Code keeps the old module's calls alive), and if the kept
+  warning cannot be read back, a count line from before the reload stays until the count or a
+  warning changes.
 - A file swapped for a link after the guard checks it, read, and swapped back before the
   guard checks again is not caught. Only someone who can write to the answering folder can
   do this.
@@ -174,7 +202,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   hash). Only someone who can write to the answering folder can plant such a link: a path
   that is only written in a message is checked by its spelling and never looked up unless it
   is inside the answering folder. These folder checks also run, with no command from you,
-  after each main turn for the "answers to review" notification and when a session starts.
+  after each main turn for the "answers to review" notification, and for the status-line
+  count when a session starts, after `/debrief` and after a review ends.
 - Claude Code resolved Windows junctions when the plugin asked for a path's real location
   (gate G8, Claude Code 2.1.318; measured again on 2.1.325). On a version it was not checked against, `/debrief run`
   asks you to confirm first.

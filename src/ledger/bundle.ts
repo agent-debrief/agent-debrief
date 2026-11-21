@@ -38,6 +38,18 @@ const HEAD = /^<cross-session-message [^>]*>/
 const FOOT = '</cross-session-message>'
 const MIN_LINK = 20
 
+const FROM_NAME = /\sfrom-name="([^"]{1,200})"/
+
+/**
+ * The sender's name the engine wrote in the envelope head (`from-name`, the name `ListAgents` and SendMessage
+ * use, DESIGN.md §② 1), or null. Only the head is read: the message body cannot supply it.
+ */
+export function envelopeFromName(text: string): string | null {
+  const head = HEAD.exec(text)
+  if (!head || head[0].length > 400) return null
+  return FROM_NAME.exec(head[0])?.[1] ?? null
+}
+
 /** The body inside the engine's envelope, or null when there is no envelope head. */
 export function envelopeBody(text: string): string | null {
   const head = HEAD.exec(text)

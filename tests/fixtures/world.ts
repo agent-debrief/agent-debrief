@@ -3,6 +3,9 @@
 import type { AgentInfo, On } from 'claude-code'
 import { mock } from 'claude-code/testing'
 
+import { resetReady } from '../../src/brief/command'
+import { resetStatus } from '../../src/brief/status'
+
 export const ME = '11111111-1111-4111-8111-111111111111'
 export const PEER = '22222222-2222-4222-8222-222222222222'
 export const ROOT = 'C:/work/asker'
@@ -34,8 +37,12 @@ export type WorldOptions = {
   clockFails?: boolean
   /** state.get rejects. */
   stateFails?: boolean
+  /** Return true to refuse this state.set. */
+  refuseState?: (key: string) => boolean
   /** store.keys rejects. */
   keysFail?: boolean
+  /** Runs before each store.keys answer (a test can hold one read there). */
+  beforeKeys?: () => Promise<void> | void
   /** The session id, read at every call (to imitate /clear). */
   sessionId?: () => string
 }
@@ -53,6 +60,10 @@ export type World = {
 }
 
 export function world(on: On, o: WorldOptions = {}): World {
+  // Each case starts with an empty status line (src/brief/status.ts keeps what it last sent), and an earlier case's
+  // count still running writes nothing into this one (src/brief/command.ts readyEpoch).
+  resetReady()
+  resetStatus()
   const store = new Map<string, unknown>(Object.entries(o.store ?? {}).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]))
   on('store.get', (_, e) => ({ value: store.has(e.key) ? JSON.parse(JSON.stringify(store.get(e.key))) : undefined }))
   on('store.set', (_, e) => {
@@ -64,7 +75,8 @@ export function world(on: On, o: WorldOptions = {}): World {
     store.delete(e.key)
     return { value: undefined as never }
   })
-  on('store.keys', () => {
+  on('store.keys', async () => {
+    await o.beforeKeys?.()
     if (o.keysFail) throw new Error('held')
     return { value: [...store.keys()] }
   })
@@ -123,6 +135,8 @@ export function world(on: On, o: WorldOptions = {}): World {
   })
   on('state.set', (_, e) => {
     const { key, value } = e as unknown as { key: string; value: unknown }
+    // A deny makes the caller's call reject (a throwing test hook is skipped instead).
+    if (o.refuseState?.(key)) return { deny: 'state refused' } as never
     state.set(key, value)
     stateWrites.push({ key, value })
     return { value: { isSet: true, version: 2 } as never }

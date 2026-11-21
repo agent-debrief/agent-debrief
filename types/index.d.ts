@@ -67,6 +67,11 @@ export type BriefRow = {
   answeredAt?: number
   /** The first characters of the answering session's id, to tell two sessions in one folder apart. */
   sessionTag?: string
+  /** The answering session's message name (ListAgents, SendMessage), with its tag when two share it. Absent before 2026-11-21 or when unknown. */
+  sessionName?: string
+  /** The exchange's first request on one line (at most 200 characters), and how many more it holds. */
+  request?: string
+  moreRequests?: number
   /** When the review finished. */
   reviewedAt?: number
   /** Its answer was matched by time only. */
@@ -87,6 +92,11 @@ export type CandidateRow = {
   answeredAt?: number
   /** The first characters of the answering session's id, to tell two sessions in one folder apart. */
   sessionTag?: string
+  /** The answering session's message name (ListAgents, SendMessage), with its tag when two share it. Absent before 2026-11-21 or when unknown. */
+  sessionName?: string
+  /** The exchange's first request on one line (at most 200 characters), and how many more it holds. */
+  request?: string
+  moreRequests?: number
   /** When a running review started. */
   startedAt?: number
   /** A review is running for it (drawn under "Reviewing", whatever its note says). */
@@ -121,6 +131,9 @@ export type MapEdge = {
   /** The first characters of each session id; absent for a name that is not a session (an undelivered send's `to`). */
   fromTag?: string
   toTag?: string
+  /** Each side's message name, as on brief rows; absent when unknown. */
+  fromName?: string
+  toName?: string
   /** The side that is this session (drawn as "this session"). */
   fromSelf?: boolean
   toSelf?: boolean
@@ -134,6 +147,8 @@ export type MapView = {
   unlinked?: number
   /** The first characters of this session's id, drawn once at the top. */
   selfTag?: string
+  /** This session's message name, when another session's records name it. */
+  selfName?: string
 }
 
 declare module 'claude-code' {
@@ -145,6 +160,10 @@ declare module 'claude-code' {
       shownList: ShownList | null
       brief: BriefView | null
       map: MapView | null
+      /** The status line warning (a ledger write or the agent list failed), kept so a reload does not lose it. */
+      statusWarning: string | null
+      /** Per session id: the answers already told (bundle key @ last answer time), kept so a reload does not tell them again or lose them. */
+      toldAnswers: Record<string, string[]> | null
     }
   }
 }

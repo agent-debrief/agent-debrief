@@ -47,10 +47,75 @@ const tag = (s?: string) => (s ? ` #${s}` : '')
 /** A time the panes can draw: after 1970 and before the last day `Date` can hold. */
 const valid = (n?: number): n is number => typeof n === 'number' && Number.isFinite(n) && n > 0 && n < 8.64e15
 
-/** "asked 14:05", "answered 14:21 (16 min later)": the times a row or card carries, one per line, the ones it has. */
-function timeLines(x: { askedAt?: number; answeredAt?: number }, ref: number): string[] {
+/** The pane width the lines are made for (round 34), and the width inside a card (its border and padding take 4). */
+const COLS = 45
+const CARD_COLS = 41
+
+/**
+ * Terminal cells a text takes: two for Hangul, CJK and full-width forms and for emoji drawn as pictures, one for
+ * the rest; a variation selector and a joiner take none. A symbol that may be drawn as a picture (⏸ was, in a live
+ * session, round 33) counts two as well, except ▶, seen drawn in one cell: this counts for cutting session words
+ * (`cut`), where too many cells only cuts earlier. The tests' `cells` measures the plugin's own lines.
+ */
+export function cells(s: string): number {
+  let n = 0
+  for (const ch of s) {
+    const c = ch.codePointAt(0) ?? 0
+    if (c === 0xfe0f || c === 0x200d) continue
+    const wide =
+      (c >= 0x1100 && c <= 0x115f) ||
+      (c >= 0x2e80 && c <= 0xa4cf) ||
+      (c >= 0xac00 && c <= 0xd7a3) ||
+      (c >= 0xf900 && c <= 0xfaff) ||
+      (c >= 0xfe30 && c <= 0xfe4f) ||
+      (c >= 0xff00 && c <= 0xff60) ||
+      (c >= 0xffe0 && c <= 0xffe6) ||
+      (c >= 0xa960 && c <= 0xa97f) ||
+      (c >= 0xd7b0 && c <= 0xd7ff) ||
+      (c >= 0x20000 && c <= 0x3fffd) ||
+      (c >= 0x17000 && c <= 0x18aff) ||
+      (c >= 0x1b000 && c <= 0x1b2ff) ||
+      (c >= 0xfe10 && c <= 0xfe19) ||
+      /\p{Emoji_Presentation}/u.test(ch) ||
+      (c !== 0x25b6 && /\p{Extended_Pictographic}/u.test(ch))
+    n += wide ? 2 : 1
+  }
+  return n
+}
+
+/** `s` cut to at most `max` cells, with "…" in place of what was cut. */
+export function cut(s: string, max: number): string {
+  if (cells(s) <= max) return s
+  let out = ''
+  let n = 0
+  for (const ch of s) {
+    const w = cells(ch)
+    if (n + w > max - 1) break
+    out += ch
+    n += w
+  }
+  return `${out}…`
+}
+
+/** A session as a row or card names it: its message name, else its folder and tag. */
+const who = (x: { peer: string; sessionTag?: string; sessionName?: string }) => x.sessionName ?? `${only(x.peer, FOLDER_UNKNOWN)}${tag(x.sessionTag)}`
+
+/**
+ * What was asked, on one line under the time it was asked: "> " and the exchange's first request cut to `room`
+ * cells, "(+n)" when it holds more. This session's own words, never labelled.
+ */
+function requestLine(x: { request?: string; moreRequests?: number }, room: number): string | null {
+  if (!x.request) return null
+  const more = x.moreRequests ? ` (+${x.moreRequests})` : ''
+  return `> ${cut(x.request, Math.max(4, room - 2 - cells(more)))}${more}`
+}
+
+/** "asked 14:05", what was asked, "answered 14:21 (16 min later)": one per line, the ones a row or card has. */
+function timeLines(x: { askedAt?: number; answeredAt?: number; request?: string; moreRequests?: number }, ref: number, room: number): string[] {
   const out: string[] = []
   if (valid(x.askedAt)) out.push(tf('askedAt', when(x.askedAt, ref)))
+  const asked = requestLine(x, room)
+  if (asked) out.push(asked)
   if (valid(x.answeredAt)) out.push(tf('answeredAt', when(x.answeredAt, ref), valid(x.askedAt) ? x.answeredAt - x.askedAt : null))
   return out
 }
@@ -62,7 +127,7 @@ function timeLines(x: { askedAt?: number; answeredAt?: number }, ref: number): s
 function rowDetails(c: CandidateRow, ref: number, head: Tone, extra: string[] = []): Line[] {
   const out: Line[] = []
   if (c.note && !isRunningRow(c)) out.push(L(`${IN}(${label(c.note)})`, head))
-  for (const s of timeLines(c, ref)) out.push(L(`${IN}${s}`))
+  for (const s of timeLines(c, ref, COLS - IN.length)) out.push(L(`${IN}${s}`))
   if (c.inferred) out.push(L(`${IN}${t('inferred')}`, head))
   for (const s of extra) out.push(L(`${IN}${s}`))
   return out
@@ -92,8 +157,8 @@ const isRunning = isRunningRow
  */
 function resultCard(r: BriefRow, ref: number): Block {
   const counts = `✅${r.confirmed.length} ❓${r.needsCheck.length} ❌${r.dismissed.length}`
-  const lines: Line[] = [L(`${only(r.peer, FOLDER_UNKNOWN)}${tag(r.sessionTag)}`, 'head'), L(`${counts}${r.inferred ? ` · ${t('inferred')}` : ''}`, 'head')]
-  for (const s of timeLines(r, ref)) lines.push(L(s))
+  const lines: Line[] = [L(who(r), 'head'), L(`${counts}${r.inferred ? ` · ${t('inferred')}` : ''}`, 'head')]
+  for (const s of timeLines(r, ref, CARD_COLS)) lines.push(L(s))
   if (valid(r.reviewedAt)) lines.push(L(tf('reviewedAt', when(r.reviewedAt, ref))))
   if (r.status !== '검토 끝') lines.push(L(label(r.status), 'warn'))
   if (r.partial) lines.push(L(t('partial'), 'warn'))
@@ -130,7 +195,7 @@ export function briefBlocks(b: BriefView | null): { blocks: Block[]; listChars: 
     // The ▶ rows first: they are the ones `run` starts, so they come before anything else in the tree.
     for (const c of [...startable.filter(x => x.willRun), ...startable.filter(x => !x.willRun)]) {
       const head: Tone = c.willRun ? 'run' : 'text'
-      const row: Line[] = [L(`${c.willRun ? ' ▶' : ' ·'} ${only(c.peer, FOLDER_UNKNOWN)}${tag(c.sessionTag)}`, head), ...rowDetails(c, b.at, head)]
+      const row: Line[] = [L(`${c.willRun ? ' ▶' : ' ·'} ${who(c)}`, head), ...rowDetails(c, b.at, head)]
       // The folder on a line of its own: a long path wraps by itself instead of leaving the label alone on a line.
       row.push(L(`${IN}${t('reads')}`), L(`${IN}${c.target}`))
       lines.push(...row)
@@ -143,14 +208,14 @@ export function briefBlocks(b: BriefView | null): { blocks: Block[]; listChars: 
     const lines: Line[] = [L(''), L(`${t('refusedHead')} (${refused.length})`, 'head')]
     for (const c of refused) {
       // The reason on the line under the session, in the same colour.
-      lines.push(L(` ✗ ${only(c.peer, FOLDER_UNKNOWN)}${tag(c.sessionTag)}`, 'bad'), L(`${IN}${label(c.refusal ?? '')}`, 'bad'), ...rowDetails(c, b.at, 'bad'))
+      lines.push(L(` ✗ ${who(c)}`, 'bad'), L(`${IN}${label(c.refusal ?? '')}`, 'bad'), ...rowDetails(c, b.at, 'bad'))
     }
     blocks.push({ lines })
   }
   if (running.length > 0) {
     const lines: Line[] = [L(''), L(`${t('reviewingHead')} (${running.length})`, 'head')]
     for (const c of running) {
-      lines.push(L(` … ${only(c.peer, FOLDER_UNKNOWN)}${tag(c.sessionTag)}`, 'text'), ...rowDetails(c, b.at, 'text', valid(c.startedAt) ? [tf('startedAt', when(c.startedAt, b.at))] : []))
+      lines.push(L(` … ${who(c)}`, 'text'), ...rowDetails(c, b.at, 'text', valid(c.startedAt) ? [tf('startedAt', when(c.startedAt, b.at))] : []))
     }
     blocks.push({ lines })
   }
@@ -165,14 +230,14 @@ export function briefBlocks(b: BriefView | null): { blocks: Block[]; listChars: 
 }
 
 /** This session is named once at the top of the map, so its arrows say "this session" without the tag. */
-const side = (name: string, self: boolean | undefined, tg: string | undefined) => (self ? t('thisSession') : `${only(name, FOLDER_UNKNOWN)}${tag(tg)}`)
+const side = (name: string, self: boolean | undefined, tg: string | undefined, nm: string | undefined) => (self ? t('thisSession') : (nm ?? `${only(name, FOLDER_UNKNOWN)}${tag(tg)}`))
 
 /**
  * One arrow of the map: who asked, ──▶ whom (each side starts its own line, so a long name wraps by itself), when
  * (with "(earlier session)" for an earlier ID of this session), then what came back and what the review found.
  */
 function edgeLines(e: MapEdge, ref: number): Line[] {
-  const out: Line[] = [L(side(e.from, e.fromSelf, e.fromTag)), L(` ──▶ ${side(e.to, e.toSelf, e.toTag)}`)]
+  const out: Line[] = [L(side(e.from, e.fromSelf, e.fromTag, e.fromName)), L(` ──▶ ${side(e.to, e.toSelf, e.toTag, e.toName)}`)]
   const asked = [valid(e.sentAt) ? tf('askedAt', when(e.sentAt, ref)) : '', e.old ? t('earlier') : ''].filter(Boolean).join(' ')
   if (asked) out.push(L(`${IN}${asked}`))
   if (e.undelivered) out.push(L(`${IN}${t('notDelivered')}`, 'bad'))
@@ -188,7 +253,11 @@ function edgeLines(e: MapEdge, ref: number): Line[] {
 export function mapBlocks(m: MapView | null): Block[] {
   if (!m) return [{ lines: [L(t('noMap'), 'dim')] }]
   const top: Line[] = [L(tf('mapHead', when(m.at, m.at)), 'title')]
-  if (m.selfTag) top.push(L(tf('thisSessionIs', m.selfTag)))
+  // This session's message name when the records name it, else its tag; a name too long for the line goes under it.
+  if (m.selfName) {
+    const line = tf('thisSessionIs', m.selfName)
+    top.push(...(cells(line) <= COLS ? [L(line)] : [L(tf('thisSessionIs', '').trimEnd()), L(`${IN}${m.selfName}`)]))
+  } else if (m.selfTag) top.push(L(tf('thisSessionIs', `#${m.selfTag}`)))
   const blocks: Block[] = [{ lines: top }]
   if (m.edges.length === 0) blocks.push({ lines: [L(''), ...Ls(t('emptyMap'), 'dim'), ...Ls(t('emptyStep1'), 'dim'), ...Ls(t('emptyStep2'), 'dim')] })
   for (const e of m.edges) blocks.push({ lines: [L(''), ...edgeLines(e, m.at)] })

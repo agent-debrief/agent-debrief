@@ -12,7 +12,8 @@ import { tick } from '../verify/identity'
 import { MAX_START, fingerprint, notify, readMsgs, resolveTarget, startReviews } from '../verify/run'
 import { ensureLoaded, isFull, mem, persist } from '../verify/state'
 import { computeBundles } from '../ledger/bundle'
-import { buildBrief, buildMap, isRunningRow, rowsFor } from './views'
+import { buildBrief, buildMap, isRunningRow, reviewable, rowsFor } from './views'
+import { restoreStatus, statusCount } from './status'
 import { type LabelCode, t, tf } from '../i18n'
 
 type $ = EngineInterface
@@ -39,13 +40,16 @@ export const TEXT = {
 
 const isHuman = (kind: string) => kind === 'composer' || kind === 'bridge' || (ACCEPT_SDK_ORIGIN && kind === 'sdk')
 
-async function setState<K extends 'shownList' | 'brief' | 'map'>($: $, key: K, value: unknown): Promise<void> {
+/** True when the value was written; false leaves the pane on its previous value. */
+async function setState<K extends 'shownList' | 'brief' | 'map'>($: $, key: K, value: unknown): Promise<boolean> {
   try {
     if (key === 'shownList') await $.state.set(S_SHOWN, value as ShownList | null)
     else if (key === 'brief') await $.state.set(S_BRIEF, value as never)
     else await $.state.set(S_MAP, value as never)
+    return true
   } catch {
     // The pane shows the previous value; nothing is started from a value not written.
+    return false
   }
 }
 
@@ -57,8 +61,11 @@ async function openPane($: $, id: string, title: string): Promise<boolean> {
   }
 }
 
-/** /debrief: builds the brief, opens the pane, and keeps the shown list only for a person's command on a placed pane. */
-async function show($: $, kind: string, runNote?: string, why?: ReadonlyMap<string, string>): Promise<string> {
+/**
+ * /debrief: builds the brief, opens the pane, and keeps the shown list only for a person's command on a placed pane.
+ * `asked`: the person's own /debrief (not the redraw after a run, which lists what is left, not what arrived).
+ */
+async function show($: $, kind: string, runNote?: string, why?: ReadonlyMap<string, string>, asked = false): Promise<string> {
   const now = await tick($)
   await prune($, now).catch(() => {})
   const session = await $.session.id()
@@ -69,11 +76,18 @@ async function show($: $, kind: string, runNote?: string, why?: ReadonlyMap<stri
   if (why) for (const c of brief.candidates) if (why.has(c.bundleKey)) c.note = `지난 run: ${why.get(c.bundleKey)}`
   mem.drawnListId = null
   mem.drawnSurface = null
-  await setState($, 'brief', brief)
+  const drawn = await setState($, 'brief', brief)
   briefShown.value = true
   const placed = await openPane($, BRIEF_PANE, t('briefTitle'))
   if (isHuman(kind) && (placed || ACCEPT_SDK_ORIGIN)) await setState($, 'shownList', { id: listId, at: now, items: shown } satisfies ShownList)
   else await setState($, 'shownList', null)
+  // The person typed /debrief and the pane was placed: the answers this brief lists count as told (no "type
+  // /debrief" right after it). An answer recorded after this read is not in it, so a later turn still tells it.
+  if (asked && isHuman(kind) && placed && drawn) {
+    // The kept table first, so this module's write does not replace one it has not read.
+    await restoreTold($)
+    briefSeen($, session, brief.candidates.map(c => answerToken(c.bundleKey, c.answeredAt ?? 0)))
+  }
   return tf('shown', brief.done, brief.running, brief.remaining)
 }
 
@@ -236,50 +250,166 @@ async function cleanAll($: $): Promise<string> {
   return tf('cleanedAll', n)
 }
 
-/** Per session id: how many answers could start a review at the last count (absent: not counted yet). */
-const readySeen = new Map<string, number>()
+/**
+ * Per session id: the answers already told (by a notification, a brief the person opened, or the status line at
+ * session start), one token per exchange and the time of its last answer. A new answer in an exchange already told
+ * (a follow-up, a correction, an answer after a failed review) is a new token, so it is told again.
+ */
+const readySeen = new Map<string, Set<string>>()
+const answerToken = (bundleKey: string, lastAnswerAt: number) => `${bundleKey}@${lastAnswerAt}`
+const S_TOLD = { plugin: 'agent-debrief', key: 'toldAnswers' } as const
+const TOLD_MAX_SESSIONS = 20
+const TOLD_MAX_TOKENS = 500
+/**
+ * The table outlives a reload of this module in $.state (module memory starts empty then). Read once per module into
+ * `readySeen`; `toldUnknown` is set when the read failed.
+ */
+let toldRead = false
+let toldUnknown = false
+
+async function restoreTold($: $): Promise<void> {
+  if (toldRead) return
+  toldRead = true
+  try {
+    const v = (await $.state.get(S_TOLD)).value as unknown
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return
+    for (const [session, list] of Object.entries(v as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue
+      const tokens = list.filter((t): t is string => typeof t === 'string' && t.length <= 400).slice(-TOLD_MAX_TOKENS)
+      const had = readySeen.get(session) ?? new Set<string>()
+      for (const t of tokens) had.add(t)
+      readySeen.set(session, had)
+    }
+  } catch {
+    toldUnknown = true
+  }
+}
+
+/** Best effort: a failed write leaves the table in this module, as before. */
+function keepTold($: $): void {
+  const entries = [...readySeen].slice(-TOLD_MAX_SESSIONS).map(([k, v]) => [k, [...v].slice(-TOLD_MAX_TOKENS)] as const)
+  try {
+    void $.state.set(S_TOLD, Object.fromEntries(entries)).catch(() => {})
+  } catch {
+    // The table stays in memory.
+  }
+}
 /** Notices run one after another, so a slow one never writes back an older count. */
 let readyChain: Promise<void> = Promise.resolve()
-/** The newest count asked for: a count that timed out and finishes late writes nothing. */
+/** The newest count asked for: a count that a newer one was asked after writes nothing (the newer one does). */
 let readyGen = 0
+/**
+ * A main turn asked for the notification check and no count has made it yet. Only such a count notifies; an
+ * overtaken count leaves the check to the newer one.
+ */
+let noticePending = false
+/**
+ * A session start asked for its count and no count has made it yet: the answers that count finds were waiting when
+ * the session opened (shown in the status line) and count as notified. Bound to that count's generation: a main
+ * turn asked after it overtakes it, so a new answer from that turn is notified (one notice too many, never one missed).
+ */
+let shownGen = 0
+
+/** A brief the person saw listed these answers: they count as told, and a pending check is answered by it. */
+function briefSeen($: $, session: string, tokens: readonly string[]): void {
+  const seen = readySeen.get(session) ?? new Set<string>()
+  for (const t of tokens) seen.add(t)
+  readySeen.delete(session)
+  readySeen.set(session, seen)
+  noticePending = false
+  keepTold($)
+}
+
+/** Bumped by resetReady: a count asked before it (taken when asked) writes nothing into the next test's state. */
+let readyEpoch = 0
 
 /** Tests start each case from "not counted yet". */
 export function resetReady(): void {
   readySeen.clear()
   readyChain = Promise.resolve()
-  readyGen = 0
+  readyEpoch++
+  noticePending = false
+  shownGen = 0
+  toldRead = false
+  toldUnknown = false
 }
 
 /**
- * After a main turn: a notification when more new answers could start a review than at the last count. A new
- * answer is one never reviewed (`none`) or one that came after its review (`done-new`), and only one whose folder
- * passes the target rules counts, as the brief's "To review" does. Counts only (SECURITY.md "Short notifications"):
- * no folder, session or message text. Runs one at a time; never throws.
+ * Counts the answers to review and shows the count in the status line (src/brief/status.ts); after a main turn
+ * (`as: 'turn'`) also a notification when an answer to review has not been told yet (`readySeen`). At session start
+ * (`'shown'`) the answers found count as told; after a review's end or a /debrief command (`'quiet'`) nothing is
+ * told and nothing is marked told (a brief the person opened marks its own: `briefSeen`). "To review" is what the
+ * brief's head counts: a bundle `run` could start (never reviewed, reviewed before a newer answer, failed, timed
+ * out) whose folder passes the target rules. The notification shows the same "to review" number as the status line.
+ * Counts only (SECURITY.md "Short notifications"): no folder, session or message text. Runs one at a time; never
+ * throws.
  */
-export function readyNotice($: $): Promise<void> {
+export function readyNotice($: $, opts: { as?: 'turn' | 'shown' | 'quiet' } = {}): Promise<void> {
+  const as = opts.as ?? 'turn'
   // A count that never settles must not stop the ones after it: each waits at most 30 s of the session's clock.
   const gen = ++readyGen
+  if (as === 'turn') noticePending = true
+  // A start (or a reload, which starts the module again) leaves a pending turn check in place: that turn's answer is
+  // told first, then the start marks the rest.
+  if (as === 'shown') shownGen = gen
+  const epoch = readyEpoch
   readyChain = readyChain
-    .then(() => Promise.race([readyCount($, gen), $.clock.sleep(30_000).catch(() => {})]))
+    .then(() => Promise.race([readyCount($, gen, epoch), $.clock.sleep(30_000).catch(() => {})]))
     .catch(() => {})
   return readyChain
 }
 
-async function readyCount($: $, gen: number): Promise<void> {
+async function readyCount($: $, gen: number, epoch: number): Promise<void> {
   try {
     await ensureLoaded($)
+    // The warning an earlier module of this session showed (a reload): the count goes with it, never in its place.
+    await restoreStatus($)
+    // The told table an earlier module kept (a reload).
+    await restoreTold($)
     const now = await $.clock.now()
     const session = await $.session.id()
     const root = await $.session.root()
     const { rows } = await rowsFor($, session, await readMsgs($), now)
-    let n = 0
-    for (const r of rows) if ((r.status === 'none' || r.status === 'done-new') && (await resolveTarget($, r.bundle, root)).ok) n++
-    // A newer count was asked for while this one ran past its 30 s: that one decides.
-    if (gen !== readyGen) return
-    if (n > (readySeen.get(session) ?? 0)) await notify($, tf('readyToReview', n).slice(0, 60))
-    readySeen.set(session, n)
+    // tokens: the answers to review now (what the status line counts); live: every exchange with an answer in the
+    // ledger, running or reviewed ones too, so a told answer under review is still told when the review fails.
+    const tokens: string[] = []
+    const live = new Set<string>()
+    for (const r of rows) {
+      const token = answerToken(r.bundle.bundleKey, r.bundle.lastAnswerAt)
+      live.add(token)
+      if (!reviewable(r.status) || !(await resolveTarget($, r.bundle, root)).ok) continue
+      tokens.push(token)
+    }
+    const open = tokens.length
+    // A newer count was asked for while this one ran: that one decides (and makes a pending notification check).
+    if (gen !== readyGen || epoch !== readyEpoch) return
+    statusCount($, open)
+    // The session-start count itself (not overtaken): the answers it found were waiting and count as notified. If it
+    // failed or was overtaken, the mark goes with it (a later count never takes it over).
+    // Answers that left the ledger are forgotten; every other told answer stays told.
+    const told = new Set([...(readySeen.get(session) ?? [])].filter(t => live.has(t)))
+    const atStart = shownGen === gen
+    if (atStart) shownGen = 0
+    // A main turn's check (its own count, or the newer count that overtook it): tell when an answer to review has not
+    // been told, then mark them all told.
+    if (noticePending) {
+      noticePending = false
+      if (tokens.some(t => !told.has(t))) await notify($, tf('readyToReview', open).slice(0, 60))
+      for (const t of tokens) told.add(t)
+    }
+    // The session-start count itself (not overtaken): every exchange waiting or under review counts as told. If it
+    // failed or was overtaken, the mark goes with it. A quiet count marks nothing (that would take a main turn's check
+    // away from a new answer).
+    // Only a session with no table yet (a new or resumed session) and a kept table that could be read. A reload reads
+    // its kept table back, and a second start in the same module holds one already: either way an answer that came in
+    // just before it is still told at the next turn.
+    if (atStart && !readySeen.has(session) && !toldUnknown) for (const t of live) told.add(t)
+    readySeen.delete(session)
+    readySeen.set(session, told)
+    keepTold($)
   } catch {
-    // No notification; the brief still lists them.
+    // No notification (a pending check waits for the next count) and the status line keeps its last count; the
+    // brief still lists them.
   }
 }
 
@@ -311,12 +441,21 @@ export async function refreshViews($: $): Promise<void> {
   }
 }
 
+/** /debrief: the reply, then the status line's count again (a run or a clean changes it). */
 export async function onCommand($: $, e: { args: string; origin: { kind: string } }): Promise<{ text: string }> {
+  const out = await commandReply($, e)
+  // The status line's count after the command (a run or a clean changes it). A brief the person saw has already
+  // set the notification baseline (show); this count only follows.
+  void readyNotice($, { as: 'quiet' })
+  return out
+}
+
+async function commandReply($: $, e: { args: string; origin: { kind: string } }): Promise<{ text: string }> {
   await ensureLoaded($)
   const args = e.args.trim().replace(/\s+/g, ' ').toLowerCase()
   const kind = String(e.origin?.kind)
   const human = isHuman(kind)
-  if (args === '') return { text: await show($, kind) }
+  if (args === '') return { text: await show($, kind, undefined, undefined, true) }
   if (args === 'map') return { text: await openMap($, false) }
   if (args === 'map all') return { text: await openMap($, true) }
   if (args === 'run' || args === 'run anyway' || args === 'clean' || args === 'clean all') {
