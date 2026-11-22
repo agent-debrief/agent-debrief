@@ -59,6 +59,16 @@ describe('condition 8: guard details', () => {
     denied(await $.tool.call({ tool: 'Read', file_path: `${TARGET}/notes.txt`, agentId: AGENT } as never))
   })
 
+  test('(i) a folder swapped for a junction during the read is withheld, even when realPath stays inside', async ($, on) => {
+    let swapped = false
+    world(on, { ...live(), links: p => swapped && p === `${TARGET}/docs` })
+    on('tool.call', () => {
+      swapped = true
+      return READ_OK
+    })
+    denied(await $.tool.call({ tool: 'Read', file_path: `${TARGET}/docs/notes.txt`, agentId: AGENT } as never))
+  })
+
   test('(j) a refuter found by its description before spawn returned is guarded', async ($, on) => {
     world(on, { state: { reviews: runningReview(NOW, { agentId: undefined, status: 'starting' }) }, agents: [refuterInfo()] })
     on('tool.call', () => READ_OK)

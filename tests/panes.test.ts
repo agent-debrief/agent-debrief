@@ -432,7 +432,7 @@ describe('panes: about 45 columns wide (a default terminal window, seen 2026-11-
   const LONG = 'C:/very/long/path/of/a/folder/that/runs/past/the/edge/of/a/narrow/pane'
   const T = 'abcdef'
   const NOTES = ['검토 끝 (그 뒤 새 답 있음)', '시간 지남 (실패)', '실패', ...['검토 중', '보여 준 뒤 바뀜', '자리 없음', '시작 실패'].map(x => `지난 run: ${x}`)]
-  const REFUSALS = ['실제 경로 없음', '금지 이름', '드라이브 맨 위', '홈 폴더', '@ 있음', '이상한 글자', '홈들의 부모', '부탁한 쪽과 겹침', '폴더 모름', '폴더가 바뀜', '시스템 폴더']
+  const REFUSALS = ['실제 경로 없음', '금지 이름', '드라이브 맨 위', '홈 폴더', '@ 있음', '이상한 글자', '홈들의 부모', '부탁한 쪽과 겹침', '폴더 모름', '폴더가 바뀜', '시스템 폴더', '링크 확인 실패']
   const STATUSES = ['검토 끝', '검토 끝 (그 뒤 새 답 있음)', '시간 지남 (실패)', '실패', '시작 실패']
   /** Two-digit counts, times on another day (NOW is the 20th), the longest gap that stays in hours (23 h 59 min). */
   const asked = at(18, 9, 1)

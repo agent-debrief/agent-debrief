@@ -1,7 +1,7 @@
 // DESIGN.md §7 conditions 7 (start rules), 11 (results), 14 (clean). Synthetic data only.
 import { describe, expect, test } from 'claude-code/testing'
 
-import { ACCEPT_SDK_ORIGIN, VERIFIED_VERSIONS } from '../src/config'
+import { ACCEPT_SDK_ORIGIN, MIN_VERSION, VERIFIED_VERSIONS } from '../src/config'
 import { AGENT, ME, PEER, ROOT, TARGET, world, type WorldOptions } from './fixtures/world'
 import { t, tf } from '../src/i18n'
 import { withCount } from './fixtures/text'
@@ -121,14 +121,114 @@ describe('condition 7: starting reviews', () => {
     expect(spawned.length).toBe(0)
   })
 
-  test('an unverified engine version stops run; run anyway starts', async ($, on) => {
-    const { spawned } = setup(on, { version: '2.1.319' })
+  // '2.1.4' is after '2.1.318' and '2.1.1000' before it when compared as text: numbers decide.
+  for (const version of ['2.1.317', '2.1.4', '2.0.999', '1.9.400', '2.1.330-dev', '2.1', 'v2.1.330', '', '2.1.0330', '02.1.330', ' 2.1.330', '2.1.330 ']) {
+    test(`a release older than ${MIN_VERSION} or not a plain release (${JSON.stringify(version)}) stops run; run anyway starts`, async ($, on) => {
+      const { spawned } = setup(on, { version })
+      await shown($)
+      const r = await $.command.run(cmd('run'))
+      expect((r as { text: string }).text).toBe(tf('version', MIN_VERSION))
+      expect((r as { text: string }).text.includes('run anyway')).toBe(true)
+      expect(spawned.length).toBe(0)
+      await $.command.run(cmd('run anyway'))
+      expect(spawned.length).toBe(1)
+    })
+  }
+
+  test('the floor is a verified version', () => {
+    expect(VERIFIED_VERSIONS.includes(MIN_VERSION)).toBe(true)
+  })
+
+  for (const version of ['2.1.319', '2.1.330', '2.1.1000', '2.2.0', '2.10.1', '3.0.0', '10.0.0']) {
+    test(`a later release not checked (${version}) runs without anyway and says once per session that it was not checked`, async ($, on) => {
+      const { w, spawned } = setup(on, { version })
+      await shown($)
+      const r = await $.command.run(cmd('run'))
+      expect(spawned.length).toBe(1)
+      expect((r as { text: string }).text).toBe(`${tf('runResult', 1, 0)}. ${tf('uncheckedVersion', version)}`)
+      // A second answer to review: its run starts it without the note.
+      const Q = 'Please also log each refused attempt with the user id.'
+      const A = 'Done: src/auth.ts logs each refused attempt with the user id at line 95.'
+      w.store.set(`msg:${ME}:20-eeeeee`, { kind: 'sent', at: 20, session: ME, cwd: ROOT, toName: 'answerer', text: Q, truncated: false })
+      w.store.set(`msg:${PEER}:21-ffffff`, { kind: 'received', at: 21, session: PEER, cwd: TARGET, text: env(Q).replace(/\s+/g, ' '), truncated: false })
+      w.store.set(`msg:${PEER}:22-gggggg`, { kind: 'sent', at: 22, session: PEER, cwd: TARGET, toName: 'main', text: A, truncated: false })
+      w.store.set(`msg:${ME}:23-hhhhhh`, { kind: 'received', at: 23, session: ME, cwd: ROOT, text: env(A).replace(/\s+/g, ' '), truncated: false })
+      await shown($)
+      const r2 = await $.command.run(cmd('run'))
+      expect(spawned.length).toBe(2)
+      expect((r2 as { text: string }).text).toBe(tf('runResult', 1, 0))
+    })
+  }
+
+  test('a later release not checked: a run that starts nothing has no note, the first that starts one has it', async ($, on) => {
+    const { w, spawned } = setup(on, { version: '2.1.330', store: {} })
     await shown($)
     const r = await $.command.run(cmd('run'))
-    expect((r as { text: string }).text.includes('run anyway')).toBe(true)
+    expect(spawned.length).toBe(0)
+    expect((r as { text: string }).text).toBe(tf('runResult', 0, 0))
+    for (const [k, v] of Object.entries(ledger())) w.store.set(k, v)
+    await shown($)
+    const r2 = await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(1)
+    expect((r2 as { text: string }).text).toBe(`${tf('runResult', 1, 0)}. ${tf('uncheckedVersion', '2.1.330')}`)
+  })
+
+  test('a version that cannot be read stops run; run anyway starts', async ($, on) => {
+    const { spawned } = setup(on, { versionFails: true })
+    await shown($)
+    const r = await $.command.run(cmd('run'))
+    expect((r as { text: string }).text).toBe(tf('version', MIN_VERSION))
     expect(spawned.length).toBe(0)
     await $.command.run(cmd('run anyway'))
     expect(spawned.length).toBe(1)
+  })
+
+  test('base decides: a development base stops even when version looks like a release; no base falls back to version', async ($, on) => {
+    const { spawned } = setup(on, { version: '2.1.330', base: '2.1.330-dev' })
+    await shown($)
+    const r = await $.command.run(cmd('run'))
+    expect((r as { text: string }).text).toBe(tf('version', MIN_VERSION))
+    expect(spawned.length).toBe(0)
+  })
+
+  for (const [version, starts] of [['2.1.325', true], ['2.1.330-abc', false]] as const) {
+    test(`no base: version ${version} decides (${starts ? 'runs' : 'stops'})`, async ($, on) => {
+      const { spawned } = setup(on, { version, base: null })
+      await shown($)
+      await $.command.run(cmd('run'))
+      expect(spawned.length).toBe(starts ? 1 : 0)
+    })
+  }
+
+  test('the note is once per session, not once per module: after /clear (a new session id) the first run notes again', async ($, on) => {
+    const S2 = '44444444-4444-4444-8444-444444444444'
+    let current = ME
+    const Q = 'Please also log each refused attempt with the user id.'
+    const A = 'Done: src/auth.ts logs each refused attempt with the user id at line 95.'
+    const second = {
+      [`msg:${S2}:20-eeeeee`]: { kind: 'sent', at: 20, session: S2, cwd: ROOT, toName: 'answerer', text: Q, truncated: false },
+      [`msg:${PEER}:21-ffffff`]: { kind: 'received', at: 21, session: PEER, cwd: TARGET, text: env(Q).replace(/\s+/g, ' '), truncated: false },
+      [`msg:${PEER}:22-gggggg`]: { kind: 'sent', at: 22, session: PEER, cwd: TARGET, toName: 'main', text: A, truncated: false },
+      [`msg:${S2}:23-hhhhhh`]: { kind: 'received', at: 23, session: S2, cwd: ROOT, text: env(A).replace(/\s+/g, ' '), truncated: false },
+    }
+    const { spawned } = setup(on, { version: '2.1.330', store: { ...ledger(), ...second }, sessionId: () => current })
+    await shown($)
+    const r = await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(1)
+    expect((r as { text: string }).text).toBe(`${tf('runResult', 1, 0)}. ${tf('uncheckedVersion', '2.1.330')}`)
+    current = S2
+    await shown($)
+    const r2 = await $.command.run(cmd('run'))
+    expect(spawned.length).toBe(2)
+    expect((r2 as { text: string }).text).toBe(`${tf('runResult', 1, 0)}. ${tf('uncheckedVersion', '2.1.330')}`)
+  })
+
+  test('run anyway on a later release not checked has no note (the person already chose to go ahead)', async ($, on) => {
+    const { spawned } = setup(on, { version: '2.1.330' })
+    await shown($)
+    const r = await $.command.run(cmd('run anyway'))
+    expect(spawned.length).toBe(1)
+    expect((r as { text: string }).text).toBe(tf('runResult', 1, 0))
   })
 
   for (const version of VERIFIED_VERSIONS) {

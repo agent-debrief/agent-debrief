@@ -3,7 +3,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { BriefView, ShownList } from '../../types'
-import { ACCEPT_SDK_ORIGIN, BRIEF_PANE, MAP_PANE, SHOWN_TTL_MS, VERIFIED_VERSIONS } from '../config'
+import { ACCEPT_SDK_ORIGIN, BRIEF_PANE, MAP_PANE, MIN_VERSION, SHOWN_TTL_MS, VERIFIED_VERSIONS } from '../config'
 import { MSG, REF, REV, isLive, msgKeySession, parseRev, randomId } from '../ledger/entries'
 import { prune } from '../ledger/prune'
 import { storeDelete, storeGet, storeKeys, storeSet } from '../ledger/store'
@@ -34,7 +34,7 @@ export const TEXT = {
     return t('showFirst')
   },
   get version(): string {
-    return t('version')
+    return tf('version', MIN_VERSION)
   },
 }
 
@@ -93,6 +93,20 @@ async function show($: $, kind: string, runNote?: string, why?: ReadonlyMap<stri
 
 /** True while a /debrief run is starting reviews: a second one at the same moment is refused. */
 let runBusy = false
+/** Sessions (id and version) already told that this Claude Code version was not checked; a reload tells once more. */
+const versionNoted = new Set<string>()
+
+/** A plain release version as numbers (no leading zeros); null for anything else (a development build, a missing base). */
+function release(v: string | undefined): [number, number, number] | null {
+  const m = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/.exec(v ?? '')
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null
+}
+
+/** Whether release a is the same as or later than release b. */
+function atLeast(a: [number, number, number], b: [number, number, number]): boolean {
+  for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) > (b[i] ?? 0)
+  return true
+}
 
 async function run($: $, kind: string, anyway: boolean): Promise<string> {
   if (runBusy) return t('runBusy')
@@ -105,10 +119,19 @@ async function run($: $, kind: string, anyway: boolean): Promise<string> {
 }
 
 async function runOnce($: $, kind: string, anyway: boolean): Promise<string> {
+  // A release not checked but at or above the floor runs, and says so once (the refuter's report is kept out of the
+  // conversation by engine behaviour the gates measured; a later version may have changed it).
+  let unchecked: string | null = null
   if (!anyway) {
     try {
       const v = await $.session.version()
-      if (!VERIFIED_VERSIONS.includes(v.base ?? v.version)) return TEXT.version
+      const base = v.base ?? v.version
+      if (!VERIFIED_VERSIONS.includes(base)) {
+        const now = release(base)
+        const min = release(MIN_VERSION)
+        if (!now || !min || !atLeast(now, min)) return TEXT.version
+        unchecked = base
+      }
     } catch {
       return TEXT.version
     }
@@ -162,7 +185,12 @@ async function runOnce($: $, kind: string, anyway: boolean): Promise<string> {
   const note = tf('runNote', out.started.length, refused, out.noRoom.length)
   // A new list is drawn for what is left, with each refused bundle's reason; a person's next /debrief run starts from it.
   await show($, kind, note, why)
-  return tf('runResult', out.started.length, refused + out.noRoom.length)
+  const result = tf('runResult', out.started.length, refused + out.noRoom.length)
+  if (unchecked === null || out.started.length === 0) return result
+  const key = `${session}@${unchecked}`
+  if (versionNoted.has(key)) return result
+  versionNoted.add(key)
+  return `${result}. ${tf('uncheckedVersion', unchecked)}`
 }
 
 async function openMap($: $, all: boolean): Promise<string> {
@@ -326,6 +354,7 @@ let readyEpoch = 0
 /** Tests start each case from "not counted yet". */
 export function resetReady(): void {
   readySeen.clear()
+  versionNoted.clear()
   readyChain = Promise.resolve()
   readyEpoch++
   noticePending = false

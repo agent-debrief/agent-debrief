@@ -179,6 +179,7 @@ export type TargetRefusal =
   | '폴더 모름'
   | '폴더가 바뀜'
   | '시스템 폴더'
+  | '링크 확인 실패'
 
 /** Rules that need no file system call on the real path itself. */
 export function targetSpellingRefusal(real: string): TargetRefusal | null {

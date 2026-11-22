@@ -42,6 +42,29 @@ async function exists($: $, p: string): Promise<boolean> {
   }
 }
 
+/** Whether a path itself is a link, asked without resolving; null when stat fails or does not say. */
+async function isLinkAt($: $, p: string): Promise<boolean | null> {
+  try {
+    const s = await $.fs.stat(p)
+    return s.isLink === true ? true : s.isLink === false ? false : null
+  } catch {
+    return null
+  }
+}
+
+/** The folder and each folder above it, below the drive or file-system root (canon form). */
+function selfAndAncestors(root: string): string[] {
+  const out: string[] = []
+  const drive = /^[A-Z]:\//.exec(root)?.[0] ?? '/'
+  let at = drive.slice(0, -1)
+  for (const seg of root.slice(drive.length).split('/')) {
+    if (seg === '') continue
+    at = `${at}/${seg}`
+    out.push(at)
+  }
+  return out
+}
+
 /** The answering session's folder, or why the bundle does not start. The ledger's cwd is filtered by spelling before any stat. */
 export async function resolveTarget($: $, b: Bundle, askerRoot: string): Promise<Target> {
   if (b.cwds.length === 0) return { ok: false, refusal: '폴더 모름' }
@@ -60,6 +83,10 @@ export async function resolveTarget($: $, b: Bundle, askerRoot: string): Promise
   const win = isWindowsPath(real)
   const root = canon(real, win)
   if (root === null) return { ok: false, refusal: '실제 경로 없음' }
+  // A second defence that does not rest on realPath resolving Windows junctions (DESIGN.md §③ "접합점"): the folder
+  // and each folder above it, asked without resolving, must say it is not a link. A resolved real path has none, so
+  // this refuses only when resolving did not happen; the guard's walk covers what is below (guard.ts checkPath).
+  for (const p of selfAndAncestors(root)) if ((await isLinkAt($, p)) !== false) return { ok: false, refusal: '링크 확인 실패' }
   const child = (name: string) => (root.endsWith('/') ? root + name : root + '/' + name)
   for (const mark of HOME_MARKS) if (await exists($, child(mark))) return { ok: false, refusal: '홈 폴더' }
   if ((await exists($, child('Library'))) && ((await exists($, child('Desktop'))) || (await exists($, child('Documents'))))) return { ok: false, refusal: '홈 폴더' }

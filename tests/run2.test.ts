@@ -11,6 +11,8 @@ const env = (t: string) => `<cross-session-message from="x" from-name="peer" fro
 const REQ = (n: number) => `Request number ${n}: please check the login handler returns 429.`
 const ANS = (n: number) => `Answer number ${n}: src/auth.ts returns 429 after five failures.`
 const P2 = '33333333-3333-4333-8333-333333333333'
+/** The home-folder probes resolveTarget makes below a target (src/verify/paths.ts HOME_MARKS, Desktop), Library left out. */
+const HOME_PROBE = /\/(\.claude\.json|\.ssh|AppData|\.bash_history|\.zshrc|Desktop)$/
 
 /** Bundle n between ME and `peer`, answered from `cwd`; times start at `t`. */
 function bundle(n: number, t: number, cwd = TARGET, peer = PEER) {
@@ -41,14 +43,52 @@ function setup(on: any, o: WorldOptions = {}) {
 
 describe('condition 7: which folders start', () => {
   test('a folder with Library alone starts; with Library and Documents it does not', async ($, on) => {
-    const { spawned } = setup(on, { store: bundle(1, 10), missing: p => !p.endsWith('/Library') })
+    // Only the home-folder probes under the target are missing (the folders above it exist).
+    const { spawned } = setup(on, { store: bundle(1, 10), missing: p => HOME_PROBE.test(p) || p.endsWith('/Documents') })
     await showAndRun($)
     expect(spawned.length).toBe(1)
   })
   test('Library with Documents is refused as a home folder', async ($, on) => {
-    const { spawned } = setup(on, { store: bundle(1, 10), missing: p => !(p.endsWith('/Library') || p.endsWith('/Documents')) })
+    const { spawned } = setup(on, { store: bundle(1, 10), missing: p => HOME_PROBE.test(p) })
     await showAndRun($)
     expect(spawned.length).toBe(0)
+  })
+  for (const link of [TARGET, 'C:/work']) {
+    test(`a target folder whose own stat says link (${link}) does not start: a Claude Code that stopped resolving junctions`, async ($, on) => {
+      // realPath leaves the folder as spelled (the world resolves every path to itself), so only the link check sees it.
+      const { spawned } = setup(on, { store: bundle(1, 10), links: p => p === link })
+      await showAndRun($)
+      expect(spawned.length).toBe(0)
+    })
+  }
+  test('a target with a folder above it whose own stat fails does not start (an unknown answer is not "not a link")', async ($, on) => {
+    // Every home-folder probe is missing, so only the folder above the target can refuse.
+    const probes = (p: string) => HOME_PROBE.test(p) || /\/(Documents|Library)$/.test(p)
+    const { spawned } = setup(on, { store: bundle(1, 10), missing: p => p === 'C:/work' || probes(p) })
+    await showAndRun($)
+    expect(spawned.length).toBe(0)
+  })
+  test('the same target with every folder above it answering starts (control for the case above)', async ($, on) => {
+    const { spawned } = setup(on, { store: bundle(1, 10), missing: p => HOME_PROBE.test(p) || /\/(Documents|Library)$/.test(p) })
+    await showAndRun($)
+    expect(spawned.length).toBe(1)
+  })
+  test('a folder above the target whose stat does not say isLink does not start', async ($, on) => {
+    const { spawned } = setup(on, { store: bundle(1, 10), noIsLink: p => p === 'C:/work' })
+    await showAndRun($)
+    expect(spawned.length).toBe(0)
+  })
+  test('a session started in a junction is reviewed at the real location: the junction spelling is not asked', async ($, on) => {
+    // The ledger's cwd is a link (its own stat says so); realPath resolves it, and only the real location is asked.
+    const { spawned } = setup(on, { store: bundle(1, 10, 'C:/work/nice-name'), real: { 'C:/work/nice-name': 'D:/actual/place' }, links: p => p === 'C:/work/nice-name' })
+    await showAndRun($)
+    expect(spawned.length).toBe(1)
+    expect(spawned[0]?.cwd).toBe('D:/actual/place')
+  })
+  test('a target whose folders all say they are not links starts (the same bundle)', async ($, on) => {
+    const { spawned } = setup(on, { store: bundle(1, 10), links: () => false })
+    await showAndRun($)
+    expect(spawned.length).toBe(1)
   })
   test('two different answering folders in one bundle are refused', async ($, on) => {
     const b = bundle(1, 10)

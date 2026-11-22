@@ -41,7 +41,7 @@ export type RevEntry = {
 export type RefEntry = { at: number; session: string | null; name?: string }
 
 /** The fixed words a refusal is recorded with (guard.ts GuardWord). */
-export const DENY_WORDS: ReadonlySet<string> = new Set(['도구', '입력 칸', '상한', '철자', '폴더 밖', '금지 이름', '링크', '패턴', '결과 많음', '검색 실패', '확인 실패'])
+export const DENY_WORDS: ReadonlySet<string> = new Set(['도구', '입력 칸', '상한', '철자', '폴더 밖', '금지 이름', '링크', '너무 깊음', '패턴', '결과 많음', '검색 실패', '확인 실패'])
 
 export const MSG = 'msg:'
 export const REV = 'rev:'

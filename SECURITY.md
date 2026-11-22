@@ -55,12 +55,15 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   another plugin runs it, and Claude cannot run it through its Skill tool (Claude Code
   refused this in gate G7, on 2.1.318; not re-checked on 2.1.325). It also ignores the command from `claude -p` or the Agent SDK,
   because Claude can start those from a shell; there is no setting that turns this on. On a
-  Claude Code version this plugin was not checked against, `/debrief run` stops and asks you to type
-  `/debrief run anyway`. A review is refused when the folder is a drive root, a folder of
+  Claude Code release older than 2.1.318, a development build, or a version it cannot read as a
+  plain release number, `/debrief run` stops and asks you to type `/debrief run anyway`. On a later release it was not checked against, `/debrief run`
+  starts and says once per session that the version was not checked. A review is refused when the folder is a drive root, a folder of
   home folders (`C:\Users`, `/Users`, `/home`), looks like a home folder, is an operating-system
   folder or inside one (such as `/proc`, `/etc`, `/dev`, `C:\Windows`, `C:\ProgramData`), has a secret-folder
   name in its path (such as `.aws` or `AppData`), or overlaps the top folder of the session
-  that asked (the same folder, any folder above it, or a folder inside it). Each review is limited to 30 model
+  that asked (the same folder, any folder above it, or a folder inside it). A session started in a
+  linked folder is reviewed at the folder's real location; if Claude Code did not resolve it, a
+  folder that is a link, lies under one, or does not answer the link check is refused. Each review is limited to 30 model
   turns, and to 80 file reads
   and searches within 10 minutes; the limit stops further reads, not the refuter's writing
   of its answer.
@@ -96,8 +99,11 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   with its one text field and the engine's common fields, as observed in gate G8); it runs without your CLAUDE.md, starts in the answering session's folder, and
   cannot edit files or run commands. A subagent inherits your session's permission mode, so
   this plugin does not rely on permission prompts: its own guard resolves every path
-  (following symbolic links and Windows junctions) and refuses any read
-  outside that folder, any
+  (following symbolic links and Windows junctions, as measured on the checked versions; see
+  below) and refuses any read outside that folder, any path with a link anywhere on the way
+  (the folder itself, a folder below it, or the file; even a link that stays inside, such as
+  pnpm's `node_modules`), any path of more than 64 parts below the folder (folders and the
+  file name together), any
   relative, network or short-name path, any tool input field it does not know, and secret
   files inside it (`.env*`, `*.env`, key files such as `*.pem`, `*.key`, `*.ppk`, `credentials*`, `.git/`, `.ssh/`, `.aws/`, `.claude/`,
   `.config/`, `AppData/` and others listed in `docs/DESIGN.md` §③), matching names without
@@ -105,8 +111,9 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   the refuter (a path written after `@`, files it attaches on its own such as a nearby
   `CLAUDE.md`) are refused or left out too; paths with invisible or
   direction-changing characters are refused. If the guard itself fails, the refuter's call is refused. `Grep`
-  and `Glob` return file names only; each name is resolved the same way, and secret files
-  and names that lead outside the folder are removed from the results.
+  and `Glob` return file names only; each name is resolved the same way, and secret files,
+  names that lead outside the folder and names with a link on the way (even one that stays
+  inside) are removed from the results.
 - **It answers one kind of permission prompt for you.** Starting the refuter in a folder does
   not give it permission to read there, so in the default permission mode every read would
   ask you. The plugin turns that prompt into an allow only when all of these hold: the call
@@ -205,8 +212,17 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   after each main turn for the "answers to review" notification, and for the status-line
   count when a session starts, after `/debrief` and after a review ends.
 - Claude Code resolved Windows junctions when the plugin asked for a path's real location
-  (gate G8, Claude Code 2.1.318; measured again on 2.1.325). On a version it was not checked against, `/debrief run`
-  asks you to confirm first.
+  (gate G8, Claude Code 2.1.318; measured again on 2.1.325, and on 2.1.330 with a one-off
+  plugin, which also saw ordinary folders and files report `isLink: false` and a junction
+  `isLink: true`). Because a later release runs unchecked, the guard does not rely on that
+  alone. It also asks Claude Code, without resolving, whether a folder is a link:
+  - when a review starts, for the answering folder and every folder above it;
+  - on every read, for the answering folder, every folder below it on the way, and the file.
+  It refuses when one is a link or when the answer is missing. This second check relies on
+  Claude Code reporting links; if a version changed both, a read through a junction could
+  leave the folder until that version is checked. The folders above the answering folder are
+  asked only when a review starts: someone who can write there could swap one for a junction
+  during a review, which matters only on a version that also stopped resolving junctions.
 - While a review is running or has just finished, a message another session sends you
   arrives only if it reaches your conversation exactly as the plugin received it. That held
   for a session that was idle (gate G8); for a message that arrives while Claude is still
@@ -234,10 +250,20 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   line or as a dropped-prompt line.
 - The plugin recognises the refuter's hand-off and the "not granted yet" prompt by the way
   Claude Code 2.1.318 and 2.1.325 word them. If a later version words the prompt differently, the
-  plugin stops answering it and you are asked as usual. On a version it was not checked
-  against, `/debrief run` asks you to confirm with `/debrief run anyway`, and during a review
-  window hand-offs in an unknown framing are dropped; outside that window an unknown framing
-  is passed through. Releases name the Claude Code version they were checked against.
+  plugin stops answering it and you are asked as usual. During a review window hand-offs in an
+  unknown framing are dropped; outside that window an unknown framing is passed through. On a
+  release older than 2.1.318 or a development build, `/debrief run` asks you to confirm with
+  `/debrief run anyway`. A later release runs with a once-per-session note that it was not
+  checked: if it changed which hooks Claude Code calls, what they carry, or how it resolves
+  links, the refuter's report could reach the conversation or the refuter could read outside
+  the target folder until that version is checked. The note is part of the reply of the run
+  that already started the review. Other protections that rest on measured behaviour are not
+  named in the note: that Grep honours `head_limit: 0` and `offset: 0` (else whether
+  forbidden files match could leak), and that Grep and Glob do not follow junctions (else the
+  number of matching files outside the folder could show; the names are still filtered). A weekly CI run (`latest`) compares the hook
+  and call names `plugin validate` reports and runs the plugin's own tests on the newest
+  release; the tests build the engine's events by hand, so a changed event shape and a change in
+  live behaviour are not caught there. Releases name the Claude Code version they were checked against.
 - The guard exists only while the plugin is loaded. Do not disable or update the plugin
   while a review is running (`/debrief` lists running reviews).
 - Other installed plugins can defeat the guard: a plugin can rewrite how Claude Code starts

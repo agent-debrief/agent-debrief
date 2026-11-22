@@ -3,9 +3,8 @@
 import type { EngineInterface, ToolCallResult } from 'claude-code'
 
 import type { Review } from '../../types'
-import { type GuardWord, LIMIT_CALLS, LIMIT_MS, fieldsOk, filterNames, judgeInput, noteDenied, noteRead, realPathOf } from './guard'
+import { type GuardWord, LIMIT_CALLS, LIMIT_MS, checkPath, fieldsOk, filterNames, judgeInput, noteDenied, noteRead, statOf } from './guard'
 import { identify } from './identity'
-import { canon, isWindowsPath } from './paths'
 import { type Core, permit } from './permit'
 import { isFull, mem, persist } from './state'
 import { t } from '../i18n'
@@ -39,18 +38,18 @@ export async function refuterToolCall($: $, e: Input, next: Next, rid: string): 
   review.calls += 1
   void persist($, ['reviews'])
 
-  const stat = realPathOf($)
+  const stat = statOf($)
   const v = await judgeInput(review, e, stat, true)
   if (!v.ok) return refuse($, rid, v.word, v.text)
-  const win = isWindowsPath(review.target)
 
   if (tool === 'Read') {
     const ran = await next(v.input as never)
     if (ran.deny !== undefined) return ran
-    // The path is stat-ed again after the read and must still land on the very real path the guard checked.
-    const after = await stat(String(v.input.file_path))
-    if (after === null || canon(after, win) !== v.real) return refuse($, rid, '링크', t('pathChanged'))
-    noteRead($, rid, review.target, [after, String(v.input.file_path)])
+    // The path is checked again after the read (realPath and the links on the way) and must still land on the very real
+    // path the guard checked.
+    const after = await checkPath(review.target, v.input.file_path, false, stat)
+    if (!after.ok || after.real !== v.real) return refuse($, rid, '링크', t('pathChanged'))
+    noteRead($, rid, review.target, [after.real, String(v.input.file_path)])
     return ran
   }
 
@@ -103,7 +102,7 @@ export async function refuterToolCheck($: $, e: CheckInput, next: (e: CheckInput
   const tool = String(e.tool)
   if (tool === 'SubagentHandback') return next(e)
   const input: Input = { ...asRecord(e.input), tool }
-  const v = await judgeInput(r, input as Input, realPathOf($), false)
+  const v = await judgeInput(r, input as Input, statOf($), false)
   if (!v.ok) return { decision: 'deny', reason: v.text }
   const core = await next(e)
   const path = tool === 'Read' ? input.file_path : input.path

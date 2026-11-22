@@ -46,7 +46,13 @@ one time per line, values on their own lines, long fixed texts cut in the tables
 Then sessions were named by their message name (the one ListAgents lists and SendMessage takes, read from the
 engine's envelope), each row and card shows the first request on one line, and the status line keeps the count of
 answers to review (round 35, `src/brief/names.ts`, `src/brief/status.ts`, `tests/names.test.ts`; 353 tests).
-Next: one-line marketplace install, the version-gate decision, a demo, macOS, then the publishing steps in STRUCTURE.md.
+Round 36 (2026-11-22): a Claude Code release at or above 2.1.318 runs with a once-per-session note when it is not in
+`VERIFIED_VERSIONS`; older and development builds still need `run anyway`; `.github/workflows/latest.yml` runs the
+checks weekly on the newest release; the guard also refuses a path with a link on the way, asked without resolving, so
+it does not rest on Claude Code resolving junctions alone (the target and the folders above it are asked when a review
+starts; paths of more than 64 parts below the target are refused); the status line no longer repeats the plugin name (394 tests).
+Next: Windows-neutral tests and macOS/Linux CI, one-line marketplace install, a demo, then the publishing steps in
+STRUCTURE.md.
 
 ## How to work here
 

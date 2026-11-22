@@ -124,6 +124,22 @@ describe('condition 8: path guard', () => {
     expect(typeof r.deny).toBe('string')
   })
 
+  test('(d) a file under a junction is refused through the plugin even when realPath stays inside', async ($, on) => {
+    world(on, { state: { reviews: runningReview(NOW) }, agents: [refuterInfo()], links: p => p === `${TARGET}/linkdir` })
+    on('tool.call', () => ({ result: { type: 'text', file: { filePath: 'x', content: 'ok' } } as never }))
+    const r = await $.tool.call({ tool: 'Read', file_path: `${TARGET}/linkdir/leak.txt`, agentId: AGENT } as never)
+    expect(typeof r.deny).toBe('string')
+    const ok = await $.tool.call({ tool: 'Read', file_path: `${TARGET}/src/a.ts`, agentId: AGENT } as never)
+    expect(ok.deny).toBe(undefined)
+  })
+
+  test('(d) a stat that does not say isLink on the way is refused (an unknown answer is not "not a link")', async ($, on) => {
+    world(on, { state: { reviews: runningReview(NOW) }, agents: [refuterInfo()], noIsLink: p => p === `${TARGET}/src` })
+    on('tool.call', () => ({ result: { type: 'text', file: { filePath: 'x', content: 'ok' } } as never }))
+    expect(typeof (await $.tool.call({ tool: 'Read', file_path: `${TARGET}/src/a.ts`, agentId: AGENT } as never)).deny).toBe('string')
+    expect((await $.tool.call({ tool: 'Read', file_path: `${TARGET}/docs/a.md`, agentId: AGENT } as never)).deny).toBe(undefined)
+  })
+
   test('(p) other tools are refused; the hand-back passes', async ($, on) => {
     setup(on)
     on('tool.call', () => ({ result: {} as never }))

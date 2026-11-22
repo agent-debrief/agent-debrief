@@ -21,8 +21,16 @@ export type WorldOptions = {
   real?: Record<string, string | null>
   /** Paths that exist (for fs.stat without resolve); by default every path exists except home marks. */
   missing?: (p: string) => boolean
+  /** Paths whose own stat (without resolve) says isLink: true, read at every call; by default none. */
+  links?: (p: string) => boolean
+  /** Paths whose stat answers without an isLink field (an engine that stopped saying it). */
+  noIsLink?: (p: string) => boolean
   now?: number
   version?: string
+  /** session.version's `base`, when it differs from `version` (null leaves it out). */
+  base?: string | null
+  /** session.version rejects. */
+  versionFails?: boolean
   placed?: boolean
   spawnId?: string | null
   /** Sees every spawn request. */
@@ -90,7 +98,12 @@ export function world(on: On, o: WorldOptions = {}): World {
   const state = new Map<string, unknown>(Object.entries(o.state ?? {}))
   on('session.id', () => ({ value: o.sessionId ? o.sessionId() : ME }))
   on('session.root', () => ({ value: ROOT }))
-  on('session.version', () => ({ value: { version: o.version ?? '2.1.318', base: o.version ?? '2.1.318' } }))
+  on('session.version', () => {
+    if (o.versionFails) throw new Error('version down')
+    const version = o.version ?? '2.1.318'
+    const base = o.base === undefined ? version : o.base
+    return { value: (base === null ? { version } : { version, base }) as never }
+  })
   on('agent.list', () => {
     if (o.listFails) throw new Error('down')
     return { value: typeof o.agents === 'function' ? o.agents() : (o.agents ?? []) }
@@ -126,7 +139,8 @@ export function world(on: On, o: WorldOptions = {}): World {
     const real = o.real && key in o.real ? o.real[key] : e.path
     if (real === null) throw new Error('ENOENT')
     if (!e.resolve && (o.missing ? o.missing(key) : /\/(\.claude\.json|\.ssh|AppData|\.bash_history|\.zshrc|Library|Desktop|Documents)$/.test(key))) throw new Error('ENOENT')
-    return { value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, ...(e.resolve ? { realPath: real } : {}) } }
+    const isLink = !e.resolve && o.links?.(key) === true
+    return { value: { kind: 'file', size: 1, mtimeMs: 0, ...(o.noIsLink?.(key) ? {} : { isLink }), ...(e.resolve ? { realPath: real } : {}) } as never }
   })
   on('state.get', (_, e) => {
     if (o.stateFails) throw new Error('state down')

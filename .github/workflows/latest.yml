@@ -1,0 +1,47 @@
+# Weekly: the same plugin checks as ci.yml on the newest Claude Code release: the hook and call
+# names `plugin validate` reports, and the plugin's own tests on that release's test kit
+# (DESIGN.md §③ "시험한 엔진 버전"). The tests build the engine's events by hand and tsc does not
+# run here, so a changed event shape is not caught. It runs no live session and no model: whether
+# the refuter's report is still kept out of the conversation (gate G9) and junctions are still
+# resolved (gate G8) is checked by a person on a new version.
+# GitHub mails a failed scheduled run to the person who last changed the schedule below, and turns
+# scheduled runs off after 60 days without activity in a public repository.
+name: latest
+
+on:
+  schedule:
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: latest
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      DISABLE_AUTOUPDATER: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install the newest Claude Code CLI
+        shell: pwsh
+        run: npm install -g "@anthropic-ai/claude-code@latest"
+
+      - name: Plugin checks on the newest version (validate, allow-list, source rules, tests)
+        shell: pwsh
+        run: |
+          claude --version
+          node scripts/check-plugin.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

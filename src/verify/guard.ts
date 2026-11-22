@@ -13,6 +13,8 @@ export const LIMIT_CALLS = 80
 export const LIMIT_MS = 10 * 60_000
 const MAX_READ_PATHS = 1000
 const MAX_NAMES = 1000
+/** Parts (folders and the file name) a path may have below the target (each one is stat-ed by the link walk). */
+const MAX_DEPTH = 64
 const KEEP_NAMES = 100
 
 const COMMON = new Set(['tool', 'tool_use_id', 'agentId', 'requestMeta'])
@@ -23,7 +25,7 @@ const FIELDS: Record<string, ReadonlySet<string>> = {
   SubagentHandback: new Set(['message']),
 }
 
-export type GuardWord = '도구' | '입력 칸' | '상한' | '철자' | '폴더 밖' | '금지 이름' | '링크' | '패턴' | '결과 많음' | '검색 실패' | '확인 실패'
+export type GuardWord = '도구' | '입력 칸' | '상한' | '철자' | '폴더 밖' | '금지 이름' | '링크' | '너무 깊음' | '패턴' | '결과 많음' | '검색 실패' | '확인 실패'
 
 /** `real` is the canon real path the guard checked (Read: the file; Grep/Glob: the folder). */
 export type Verdict = { ok: true; input: Input; real: string } | { ok: false; word: GuardWord; text: string }
@@ -57,23 +59,56 @@ export function fieldsOk(tool: string, e: Input): boolean {
   return true
 }
 
-type Stat = (p: string) => Promise<string | null>
+/**
+ * The two file-system facts the guard reads. `real`: the realPath, or null when stat fails or gives none. `isLink`:
+ * whether the path itself is a link, without resolving it, or null when stat fails or does not say. The guard denies on
+ * null.
+ */
+export type Stat = {
+  real: (p: string) => Promise<string | null>
+  isLink: (p: string) => Promise<boolean | null>
+}
 
-/** realPath of a path, or null when stat fails or gives none (a guard denies without it). */
-export function realPathOf($: $): Stat {
-  return async p => {
-    try {
-      const s = await $.fs.stat(p, { resolve: true })
-      return typeof s.realPath === 'string' && s.realPath.length > 0 ? s.realPath : null
-    } catch {
-      return null
-    }
+export function statOf($: $): Stat {
+  return {
+    real: async p => {
+      try {
+        const s = await $.fs.stat(p, { resolve: true })
+        return typeof s.realPath === 'string' && s.realPath.length > 0 ? s.realPath : null
+      } catch {
+        return null
+      }
+    },
+    isLink: async p => {
+      try {
+        const s = await $.fs.stat(p)
+        return s.isLink === true ? true : s.isLink === false ? false : null
+      } catch {
+        return null
+      }
+    },
+  }
+}
+
+/** The same facts, each path asked once for the life of this object (one tool call's names). */
+function remembered(stat: Stat): Stat {
+  const links = new Map<string, Promise<boolean | null>>()
+  return {
+    real: stat.real,
+    isLink: p => {
+      let v = links.get(p)
+      if (v === undefined) {
+        v = stat.isLink(p)
+        links.set(p, v)
+      }
+      return v
+    },
   }
 }
 
 /**
- * One path the refuter names: spelling → spelling inside target → stat → realPath inside → forbidden names.
- * `allowEqual` is true for Grep/Glob folders (the target itself).
+ * One path the refuter names: spelling → spelling inside target → stat → realPath inside → forbidden names → no link
+ * on the way. `allowEqual` is true for Grep/Glob folders (the target itself).
  */
 export async function checkPath(target: string, p: unknown, allowEqual: boolean, stat: Stat): Promise<{ ok: true; real: string } | { ok: false; word: GuardWord }> {
   const win = isWindowsPath(target)
@@ -84,11 +119,22 @@ export async function checkPath(target: string, p: unknown, allowEqual: boolean,
   const spelled = canon(p as string, win)
   if (spelled === null || !within(spelled, root, allowEqual)) return { ok: false, word: '폴더 밖' }
   if (isForbidden(relSegments(spelled, root))) return { ok: false, word: '금지 이름' }
-  const real = await stat(p as string)
+  if (relSegments(spelled, root).length > MAX_DEPTH) return { ok: false, word: '너무 깊음' }
+  const real = await stat.real(p as string)
   if (real === null) return { ok: false, word: '링크' }
   const realC = canon(real, win)
   if (realC === null || !within(realC, root, allowEqual)) return { ok: false, word: '링크' }
   if (isForbidden(relSegments(realC, root))) return { ok: false, word: '금지 이름' }
+  // A second defence that does not rest on realPath resolving Windows junctions (gate G8 measured that on 2.1.318 and
+  // 2.1.325 only; a later Claude Code may run): the target, each folder under it on the way, and the path itself,
+  // asked without resolving, must say it is not a link (DESIGN.md §③ "접합점"). The folders above the target were
+  // asked when the review started (run.ts resolveTarget).
+  if ((await stat.isLink(root)) !== false) return { ok: false, word: '링크' }
+  let at = root
+  for (const seg of relSegments(spelled, root)) {
+    at = `${at}/${seg}`
+    if ((await stat.isLink(at)) !== false) return { ok: false, word: '링크' }
+  }
   return { ok: true, real: realC }
 }
 
@@ -140,12 +186,13 @@ export async function filterNames(
   if (first.length > MAX_NAMES) return { ok: false, word: '결과 많음' }
   const kept: string[] = []
   let cut = false
+  const once = remembered(stat)
   for (const n of first) {
     if (kept.length >= KEEP_NAMES) {
       cut = true
       break
     }
-    const r = await checkPath(target, n, false, stat)
+    const r = await checkPath(target, n, false, once)
     if (r.ok) kept.push(n)
   }
   const offset = typeof window.offset === 'number' && window.offset > 0 ? Math.floor(window.offset) : 0

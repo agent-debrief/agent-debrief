@@ -398,6 +398,14 @@
 - 2.1.325 에서 다시 한 관문: 자동 시험, `tsc`, 평가 시험 (조건 15·16), G9, G6 (b) 접합점, G8 의 접합점 `realPath`, core 질문 글 (Read). G1–G5, G6 (a), G6 (c) 의 Grep·Glob·`SubagentHandback`, G7, G8 의 나머지 (들어오는 메시지를 `prompt.submit` 과 `session.receive` 에서 맞추는 모양 등) 는 2.1.318 에서만 돌렸다: 2.1.325 에서는 **미확인**.
 - CI 고정 버전을 2.1.325 로 올렸다. 빈 설정 폴더 (로그인 전) 에서 2.1.325 의 `plugin validate`·`plugin test` 가 돈다 (그때 255, 지금 257 통과).
 
+## 2.1.330 접합점·`isLink` 측정 (2026-11-22, Windows 11)
+
+- 저장소 밖 일회용 측정 플러그인 (명령 하나, 모델 안 씀) 을 대화형 창에서 `/probe330` 으로 불렀다. 대상 폴더 안에 폴더 밖을 가리키는 접합점 `linkdir` (`mklink /J`) 을 두었다.
+- 풀지 않은 `$.fs.stat`: 보통 폴더·파일은 `isLink: false`, 접합점 `linkdir` 은 `isLink: true`, 접합점 아래 파일은 `isLink: false`.
+- 푼 `$.fs.stat` (`resolve: true`): 접합점과 그 아래 파일의 `realPath` 는 폴더 밖 실제 위치 (G8 과 같음).
+- 그래서 36회차의 두 번째 방어 (풀지 않은 `isLink` 로 대상 폴더·그 위·가는 길을 봄) 가 2.1.330 에서 보통 읽기를 막지 않고 접합점을 잡는다. G8 의 다른 항목과 G1–G7·G9 는 2.1.330 에서 다시 돌리지 않았다.
+- 같은 날 사람의 평소 설정으로 `$.tool.check` (Read, 세션 폴더 밖) 를 물었더니 `decision: allow` 였다. 2.1.325 측정은 빈 시험 설정 폴더였으므로 견줄 수 없다 (미확인).
+
 ## `CLAUDE_CODE_PLUGIN_DIRS` 실제 세션 확인 (2026-11-18, 2.1.325, Windows 11)
 
 README 의 "옵션 없이 모든 세션에서 불러오기" 를 실제 대화형 세션에서 봤다. 세 창 모두 `--plugin-dir` 없이, 같은 평가 설정 폴더 (`CLAUDE_CONFIG_DIR` 로 지정, agent-debrief 는 설치돼 있지 않음), 같은 작업 폴더, 수동 모드로, 한 번에 하나씩 차례로 띄웠다. 띄우는 스크립트가 Claude Code 를 부르기 직전에 방법, 셸의 변수값, 그때의 `settings.json` 내용을 저장소 밖 로그에 적었다.

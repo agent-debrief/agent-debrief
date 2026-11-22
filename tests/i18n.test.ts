@@ -7,6 +7,7 @@ import { briefLines, mapLines } from '../src/brief/render'
 import { CODE_LABELS, MESSAGES, label, lang, setLang, t, tf } from '../src/i18n'
 import type { GuardWord } from '../src/verify/guard'
 import type { Reason, TargetRefusal } from '../src/verify/paths'
+import { DENY_WORDS } from '../src/ledger/entries'
 import { ME, ROOT, world } from './fixtures/world'
 
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
@@ -14,10 +15,10 @@ const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힣]/
 /** Every member of each stored-code union: tsc fails here when a union gains a member this list misses. */
 const REFUSALS: Record<TargetRefusal, true> = {
   '실제 경로 없음': true, '금지 이름': true, '드라이브 맨 위': true, '홈 폴더': true, '@ 있음': true, '이상한 글자': true,
-  '홈들의 부모': true, '부탁한 쪽과 겹침': true, '폴더 모름': true, '폴더가 바뀜': true, '시스템 폴더': true,
+  '홈들의 부모': true, '부탁한 쪽과 겹침': true, '폴더 모름': true, '폴더가 바뀜': true, '시스템 폴더': true, '링크 확인 실패': true,
 }
 const GUARD_WORDS: Record<GuardWord, true> = {
-  도구: true, '입력 칸': true, 상한: true, 철자: true, '폴더 밖': true, '금지 이름': true, 링크: true, 패턴: true, '결과 많음': true, '검색 실패': true, '확인 실패': true,
+  도구: true, '입력 칸': true, 상한: true, 철자: true, '폴더 밖': true, '금지 이름': true, 링크: true, '너무 깊음': true, 패턴: true, '결과 많음': true, '검색 실패': true, '확인 실패': true,
 }
 const REASONS: Record<Reason, true> = { 철자: true, 네트워크: true, '상대 경로': true, '폴더 밖': true, '금지 이름': true, 링크: true, '이상한 글자': true }
 /** Status, note and map words views.ts and command.ts store, and the verdict fields result.ts stores. */
@@ -52,6 +53,10 @@ describe('language: the tables', () => {
       if (s === MESSAGES.ko.usage) continue
       expect(HANGUL.test(s)).toBe(true)
     }
+  })
+
+  test('the ledger keeps exactly the guard words (a stored denied reason is never dropped or invented)', () => {
+    expect([...DENY_WORDS].sort()).toEqual(Object.keys(GUARD_WORDS).sort())
   })
 
   test('every stored code has an English label; Korean shows the code as stored', () => {

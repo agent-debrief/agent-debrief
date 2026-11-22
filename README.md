@@ -27,9 +27,19 @@ and the refuter is an ordinary Claude Code subagent.
 
 ## Requirements
 
-- Claude Code **2.1.318** or **2.1.325**. The runtime gates were run on 2.1.318; on 2.1.325 the
-  evaluation, the end-to-end gate and the link checks were run again, and the rest was not
-  (`docs/gates.md`). On any other version, `/debrief run` stops and asks you to type `/debrief run anyway`.
+- Claude Code **2.1.318** or later, a release build. The runtime gates were run on 2.1.318; on
+  2.1.325 the evaluation, the end-to-end gate and the link checks were run again, and the rest was
+  not (`docs/gates.md`). On a later release not checked yet, `/debrief run` works and says once
+  per session that the version was not checked: the plugin's guards rely on how the checked
+  versions behaved, so if that version changed it, the refuter's report could reach the
+  conversation or the refuter could read outside the target folder. (A second check that does
+  not rely on Claude Code resolving Windows junctions refuses the target folder and every read
+  with a link anywhere on the way, so a link inside the answering project, such as pnpm's
+  `node_modules`, cannot be read either.) A
+  weekly CI run checks the hook names and runs the plugin's own tests on the newest release; it
+  runs no live session. On a release older than 2.1.318, a development build, or a version the
+  plugin cannot read as a plain release number, `/debrief run` stops and asks you to type
+  `/debrief run anyway`.
 - Checked only on Windows: the gates, the evaluation and the human check (`docs/gates.md`;
   the records for G1, G9, the human check and the plugin-folder check name Windows 11), and CI.
   On Linux and macOS no real session was checked, and some of the repository's tests fail there
@@ -67,7 +77,7 @@ The refuter's claims and reasons are its own words and are not translated.
 |---|---|
 | `/debrief` | Opens the **agent-debrief** panel. It lists the exchanges that can be reviewed and, for each, the real folder the refuter would read. The conversation gets counts only. |
 | `/debrief run` | Starts a review for each row the panel marked ▶, at most five at a time, within 10 minutes of the panel showing those rows. It counts only when you enter it yourself (see "Safety in short"). |
-| `/debrief run anyway` | The same, on a Claude Code version the plugin was not checked against. |
+| `/debrief run anyway` | The same, on a Claude Code release older than 2.1.318 or a development build. |
 | `/debrief map` | Opens the map panel: one arrow per exchange (at the time of its first request), with when it was answered and the review counts. `/debrief map all` also counts the records that could not be linked to an exchange. |
 | `/debrief clean` | Deletes this session's records and every record older than 14 days. A review still running keeps its records, and the list of refuter ids is kept. |
 | `/debrief clean all` | Deletes everything this plugin keeps in the ledger. |
@@ -174,10 +184,12 @@ completion condition in [`docs/DESIGN.md`](docs/DESIGN.md) §7.
   even a link Claude wrote, so read what a link runs before you click it.
 - **The refuter reads only the answering folder.** Its tools are `Read`, `Grep` and `Glob`,
   plus the hand-back call Claude Code uses to return a subagent's answer. It cannot edit files
-  or run commands. A guard resolves every path, following links and junctions, and refuses reads outside
-  the folder and of secret files such as `.env`, keys, `.git/` and `.ssh/`. Folders such as a
-  drive root, a home folder, a system folder, or one that overlaps the asking session's folder
-  are refused.
+  or run commands. A guard resolves every path to its real location (Claude Code followed links
+  and junctions on the checked versions) and refuses reads outside the folder, reads through any
+  link on the way (even one that stays inside), and secret files such as `.env`, keys, `.git/`
+  and `.ssh/`. Folders such as a drive root, a home folder, a system folder, or one that overlaps
+  the asking session's folder are refused. A session started in a linked folder is reviewed at the
+  folder's real location.
 - **Other sessions' messages are untrusted.** They reach the refuter inside marked untrusted
   blocks, and the refuter's own answer is kept out of your main conversation.
 - **What a review sends.** The refuter is an ordinary subagent: the messages it reviews and the

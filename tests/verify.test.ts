@@ -48,7 +48,11 @@ describe('condition 8a: permit', () => {
 })
 
 describe('condition 8: path rules', () => {
-  const stat = (map: Record<string, string | null> = {}) => async (p: string) => (p in map ? map[p]! : p)
+  /** realPath from the map (a path not in it resolves to itself); `links` are the paths whose own stat says isLink. */
+  const stat = (map: Record<string, string | null> = {}, links: readonly string[] = []) => ({
+    real: async (p: string) => (p in map ? map[p]! : p),
+    isLink: async (p: string) => links.includes(p),
+  })
   test('(f) odd spellings are refused before any stat', () => {
     for (const p of [`${T}/a/./b`, `${T}/link/../x`, 'src/a.ts', '~/.ssh', '\\\\server\\share', '//server/share', 'D:x', `${T}/a.env::$DATA`, `${T}/GIT~1/config`, `${T}/secret.env.`, `${T}/secret.env `, `${T}/.g\u200Cit/config`]) {
       expect(spellingProblem(p, true) !== null).toBe(true)
@@ -59,6 +63,42 @@ describe('condition 8: path rules', () => {
     expect((await checkPath('/w/proj', '/w/PROJ/a.txt', false, stat())).ok).toBe(false)
     expect((await checkPath('/w/proj', '/w/Proj/a.txt', false, stat())).ok).toBe(false)
     expect((await checkPath('/w/proj', '/w/proj/a.txt', false, stat())).ok).toBe(true)
+  })
+  test('a link on the way is refused even when realPath stays inside (a Claude Code that stops resolving junctions)', async () => {
+    // realPath resolves to itself (inside), but a folder on the way says it is a link.
+    expect(await checkPath(T, `${T}/j/x.txt`, false, stat({}, [`${T}/j`]))).toEqual({ ok: false, word: '링크' })
+    // The path itself is a link.
+    expect(await checkPath(T, `${T}/j/x.txt`, false, stat({}, [`${T}/j/x.txt`]))).toEqual({ ok: false, word: '링크' })
+    // A deeper folder on the way.
+    expect((await checkPath(T, `${T}/a/b/c/x.txt`, false, stat({}, [`${T}/a/b`]))).ok).toBe(false)
+    // Grep/Glob folder that is a link.
+    expect((await checkPath(T, `${T}/j`, true, stat({}, [`${T}/j`]))).ok).toBe(false)
+    // The target itself is asked too (a Claude Code that stopped resolving junctions may have left it a junction).
+    expect(await checkPath(T, T, true, stat({}, [T]))).toEqual({ ok: false, word: '링크' })
+    expect(await checkPath(T, `${T}/a.txt`, false, stat({}, [T]))).toEqual({ ok: false, word: '링크' })
+    expect((await checkPath(T, `${T}/a/b/c/x.txt`, false, stat())).ok).toBe(true)
+    // A link that points back inside the target is refused too (it fails closed).
+    expect(await checkPath(T, `${T}/node_modules/p/i.js`, false, stat({}, [`${T}/node_modules/p`]))).toEqual({ ok: false, word: '링크' })
+  })
+  test('a path of more than 64 parts below the target (folders and the file name) is refused before any stat', async () => {
+    const asked: string[] = []
+    const s = { real: async (p: string) => (asked.push(p), p), isLink: async (p: string) => (asked.push(p), false) }
+    const deep = (n: number) => `${T}/${Array.from({ length: n }, (_, i) => `d${i}`).join('/')}`
+    expect(await checkPath(T, deep(65), false, s)).toEqual({ ok: false, word: '너무 깊음' })
+    expect(asked.length).toBe(0)
+    expect((await checkPath(T, deep(64), false, s)).ok).toBe(true)
+  })
+  test('a link check that cannot answer is refused', async () => {
+    const unsure = { real: async (p: string) => p, isLink: async () => null }
+    expect(await checkPath(T, `${T}/a.txt`, false, unsure)).toEqual({ ok: false, word: '링크' })
+  })
+  test('result names under a link folder are left out; each folder is asked once per call', async () => {
+    const asked: string[] = []
+    const s = { real: async (p: string) => p, isLink: async (p: string) => (asked.push(p), p === `${T}/j`) }
+    const f = await filterNames(T, [`${T}/a.txt`, `${T}/j/x.txt`, `${T}/j/y.txt`, `${T}/d/z.txt`], s, {})
+    expect(f.ok && f.names).toEqual([`${T}/a.txt`, `${T}/d/z.txt`])
+    expect(asked.filter(p => p === `${T}/j`).length).toBe(1)
+    expect(asked.filter(p => p === `${T}/d`).length).toBe(1)
   })
   test('(e) a failed stat is refused; (d) a link out is refused', async () => {
     expect((await checkPath(T, `${T}/a.txt`, false, stat({ [`${T}/a.txt`]: null }))).ok).toBe(false)
