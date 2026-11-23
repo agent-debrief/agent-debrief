@@ -193,6 +193,22 @@ describe('condition 8: path guard', () => {
   })
 })
 
+describe('condition 8: result names through the plugin (Windows-shaped paths)', () => {
+  for (const tool of ['Grep', 'Glob'] as const) {
+    test(`${tool}: result names outside the target or under a link are dropped; the rest pass`, async ($, on) => {
+      world(on, { state: { reviews: runningReview(NOW) }, agents: [refuterInfo()], links: p => p === `${TARGET}/linked` })
+      const filenames = [`${TARGET}/a.txt`, `${TARGET}/linked/b.txt`, 'C:/work/other/c.txt']
+      on('tool.call', () =>
+        tool === 'Grep'
+          ? ({ result: { mode: 'files_with_matches', numFiles: 3, filenames } } as never)
+          : ({ result: { durationMs: 1, numFiles: 3, filenames, truncated: false } } as never),
+      )
+      const r = await $.tool.call({ tool, pattern: tool === 'Grep' ? 'x' : '*', path: TARGET, agentId: AGENT } as never)
+      expect((r.result as { filenames: string[] }).filenames).toEqual([`${TARGET}/a.txt`])
+    })
+  }
+})
+
 describe('condition 8b: refuter reports', () => {
   test('a peer report from the refuter is dropped; another subagent\'s passes', async ($, on) => {
     world(on, { state: { reviews: runningReview(NOW) }, agents: [refuterInfo(), { id: 'otheragent01', type: 'general-purpose', description: 'x', status: 'running' } as never] })

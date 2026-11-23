@@ -1,8 +1,10 @@
 # DESIGN.md §7 conditions 1 and 2: validate, the allow-list, the source rules, the tests (also in the
 # ACCEPT_SDK_ORIGIN copy), and a secret scan of the whole history. tsc needs the engine's type files,
 # which CI cannot produce; it runs locally before a release (docs/STRUCTURE.md, "타입 검사").
-# The runner is Windows: the tests' synthetic paths are Windows paths (C:/work/...), which the engine
-# resolves as relative paths on Linux or macOS (docs/STRUCTURE.md, "CI").
+# The checks run on Windows (with the secret scan), Linux and macOS. On Linux the tests' synthetic
+# Windows paths (C:/work/...) reach fs.stat with the test folder in front (macOS not run yet), and the
+# test world drops that part; the POSIX-path cases in tests/posix.test.ts check only off Windows (on Windows
+# they end early and count as passes) (docs/STRUCTURE.md, "CI"). This workflow has never run yet.
 name: ci
 
 on:
@@ -17,13 +19,15 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # The newest Claude Code version the runtime gates were run on (src/config.ts VERIFIED_VERSIONS), for every job.
+  CLAUDE_CODE_VERSION: 2.1.325
+
 jobs:
   check:
     runs-on: windows-2025
     timeout-minutes: 20
     env:
-      # The newest Claude Code version the runtime gates were run on (src/config.ts VERIFIED_VERSIONS).
-      CLAUDE_CODE_VERSION: 2.1.325
       GITLEAKS_VERSION: 8.30.1
       GITLEAKS_SHA256: d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e
       DISABLE_AUTOUPDATER: '1'
@@ -61,3 +65,32 @@ jobs:
           claude --version
           node scripts/check-plugin.mjs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  check-posix:
+    # The same plugin checks on Linux and macOS (the secret scan runs once, in the Windows job).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      DISABLE_AUTOUPDATER: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Install the Claude Code CLI
+        shell: bash
+        run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
+
+      - name: Plugin checks (validate, allow-list, source rules, tests)
+        shell: bash
+        run: |
+          claude --version
+          node scripts/check-plugin.mjs

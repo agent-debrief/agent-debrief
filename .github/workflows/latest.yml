@@ -5,7 +5,9 @@
 # the refuter's report is still kept out of the conversation (gate G9) and junctions are still
 # resolved (gate G8) is checked by a person on a new version.
 # GitHub mails a failed scheduled run to the person who last changed the schedule below, and turns
-# scheduled runs off after 60 days without activity in a public repository.
+# scheduled runs off after 60 days without activity in a public repository. It runs on Windows, Linux
+# and macOS, like ci.yml (without the secret scan); its run steps use bash (Git Bash on Windows, where
+# the checks passed locally). This workflow has never run yet.
 name: latest
 
 on:
@@ -22,7 +24,11 @@ concurrency:
 
 jobs:
   check:
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
       DISABLE_AUTOUPDATER: '1'
@@ -36,12 +42,11 @@ jobs:
           node-version: '22'
 
       - name: Install the newest Claude Code CLI
-        shell: pwsh
+        shell: bash
         run: npm install -g "@anthropic-ai/claude-code@latest"
 
       - name: Plugin checks on the newest version (validate, allow-list, source rules, tests)
-        shell: pwsh
+        shell: bash
         run: |
           claude --version
           node scripts/check-plugin.mjs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

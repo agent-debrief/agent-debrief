@@ -24,8 +24,8 @@ of independent review (round 12 passed both), and the code is implemented (2026-
 `hooks/register.tsx` wires `src/`, 232 automated tests under `tests/`, and `node scripts/check-plugin.mjs`
 checks §7 conditions 1–2 (validate allow-list, source rules, tests, the ACCEPT_SDK_ORIGIN copy, tsc).
 Code review round 6 passed both the security and the functional review; DESIGN.md was then at round 27 (the later rounds follow below).
-README (en/ko), the CI workflow (Windows runner, actions pinned by SHA) and `tests/eval/run.mjs` with its
-fixture were written on 2026-11-09 and reviewed (README/CI passed round 2). The evaluation ran on
+README (en/ko), the CI workflow (then a Windows runner only, actions pinned by SHA) and `tests/eval/run.mjs` with its
+fixture were written on 2026-11-09 and reviewed (the README/CI review passed in its round 2; no CI workflow has run). The evaluation ran on
 2026-11-10..11 with Claude Code 2.1.318: conditions 15 and 16 passed (3 runs each; the script passed its fifth
 review round; trials and results in `docs/gates.md` "평가 시험 실측"). `tests/g9/build.mjs` builds the three
 test copies for gate G9. Gate G9 ran on 2026-11-13 with 2.1.318 (five runs; all three send-blocking layers hold;
@@ -47,12 +47,15 @@ Then sessions were named by their message name (the one ListAgents lists and Sen
 engine's envelope), each row and card shows the first request on one line, and the status line keeps the count of
 answers to review (round 35, `src/brief/names.ts`, `src/brief/status.ts`, `tests/names.test.ts`; 353 tests).
 Round 36 (2026-11-22): a Claude Code release at or above 2.1.318 runs with a once-per-session note when it is not in
-`VERIFIED_VERSIONS`; older and development builds still need `run anyway`; `.github/workflows/latest.yml` runs the
-checks weekly on the newest release; the guard also refuses a path with a link on the way, asked without resolving, so
+`VERIFIED_VERSIONS`; older and development builds still need `run anyway`; `.github/workflows/latest.yml` is set up
+to run the checks weekly on the newest release (never run yet); the guard also refuses a path with a link on the way, asked without resolving, so
 it does not rest on Claude Code resolving junctions alone (the target and the folders above it are asked when a review
 starts; paths of more than 64 parts below the target are refused); the status line no longer repeats the plugin name (394 tests).
-Next: Windows-neutral tests and macOS/Linux CI, one-line marketplace install, a demo, then the publishing steps in
-STRUCTURE.md.
+Tests pass on Linux too (2026-11-22, WSL, 2.1.325 and 2.1.330): the test world drops the folder the Linux test kit puts
+before synthetic drive paths, `tests/posix.test.ts` adds Linux-path guard cases, and CI is set up for Windows, Linux and
+macOS (not run yet; macOS never run) (401 tests).
+Next: one-line marketplace install, the first CI run (the first time the tests run on macOS), a demo, then the publishing
+steps in STRUCTURE.md.
 
 ## How to work here
 

@@ -134,9 +134,20 @@ export function world(on: On, o: WorldOptions = {}): World {
     return { value: undefined as never }
   })
   on('fs.stat', (_, e) => {
-    stats.push(e.path)
-    const key = e.path.split('\\').join('/')
-    const real = o.real && key in o.real ? o.real[key] : e.path
+    // On Linux the test kit takes these synthetic Windows paths (C:/work/...) as relative and puts its own folder in
+    // front (…/repo/C:/work/x; seen 2026-11-22); macOS is expected to do the same (not run yet). The part before the drive letter is
+    // dropped, so every platform answers for, and records, the same synthetic path (docs/STRUCTURE.md, CI). Only a
+    // POSIX folder in front is dropped: it starts with a single `/` and holds no `\` or `:` (a later `//` is allowed),
+    // so a Windows path, a device path (`\\?\C:\x`, `//?/C:/x`) or a network path is left as is. A test folder at `/`
+    // itself, or one whose name holds `:` or `\`, is not dropped; one that holds a drive-like part (`/a/C:/b/…`) is
+    // dropped only up to that part. Either way the tests then fail, they do not pass wrongly. A
+    // drive root comes back without its separator there (…/repo/C:), so it gets it back. POSIX test paths therefore
+    // must not hold a `X:` segment (tests/posix.test.ts).
+    const kit = /^\/(?!\/)[^\\:]*?\/(?=[A-Za-z]:(?:[\\/]|$))/.exec(e.path)
+    const path = kit ? e.path.slice(kit[0].length).replace(/^([A-Za-z]:)$/, '$1/') : e.path
+    stats.push(path)
+    const key = path.split('\\').join('/')
+    const real = o.real && key in o.real ? o.real[key] : path
     if (real === null) throw new Error('ENOENT')
     if (!e.resolve && (o.missing ? o.missing(key) : /\/(\.claude\.json|\.ssh|AppData|\.bash_history|\.zshrc|Library|Desktop|Documents)$/.test(key))) throw new Error('ENOENT')
     const isLink = !e.resolve && o.links?.(key) === true

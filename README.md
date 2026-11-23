@@ -36,15 +36,16 @@ and the refuter is an ordinary Claude Code subagent.
   not rely on Claude Code resolving Windows junctions refuses the target folder and every read
   with a link anywhere on the way, so a link inside the answering project, such as pnpm's
   `node_modules`, cannot be read either.) A
-  weekly CI run checks the hook names and runs the plugin's own tests on the newest release; it
-  runs no live session. On a release older than 2.1.318, a development build, or a version the
+  weekly CI run (set up, not run yet) checks the hook names and runs the plugin's own tests on
+  the newest release; it runs no live session. On a release older than 2.1.318, a development build, or a version the
   plugin cannot read as a plain release number, `/debrief run` stops and asks you to type
   `/debrief run anyway`.
-- Checked only on Windows: the gates, the evaluation and the human check (`docs/gates.md`;
-  the records for G1, G9, the human check and the plugin-folder check name Windows 11), and CI.
-  On Linux and macOS no real session was checked, and some of the repository's tests fail there
-  because their test data uses Windows paths (seen on Linux with 2.1.318 and 2.1.319,
-  `docs/STRUCTURE.md`, CI section). Claude Code's plugin documentation says some native macOS
+- Live checks only on Windows: the gates, the evaluation and the human check (`docs/gates.md`;
+  the records for G1, G9, the human check and the plugin-folder check name Windows 11). The
+  repository's tests pass on Windows and on Linux (WSL Ubuntu 22.04, Claude Code 2.1.325 and
+  2.1.330), including path-guard cases with Linux paths. CI is set up to run them on Windows,
+  Linux and macOS, but has not run yet, so the tests have never run on macOS. No real session
+  was checked on Linux or macOS. Claude Code's plugin documentation says some native macOS
   and Linux builds have no Grep or Glob; there the refuter reviews with Read only
   (`docs/DESIGN.md` §③, not checked).
 - The plugin must be loaded in **every** session that takes part, the one that asks and the one
@@ -170,8 +171,9 @@ Times are your computer's local time; a time on another day carries its date (`1
 The full list of promises and limits is in [SECURITY.md](SECURITY.md). Every promise maps to a
 completion condition in [`docs/DESIGN.md`](docs/DESIGN.md) §7.
 
-- **No network or process calls of its own, no telemetry.** CI compares what the plugin hooks
-  and calls against a fixed allow-list.
+- **No network or process calls of its own, no telemetry.** `scripts/check-plugin.mjs` compares
+  what the plugin hooks and calls against a fixed allow-list (CI is set up to run it; no CI
+  workflow has run yet).
 - **Local ledger.** Messages (up to 1,200 characters sent, 2,000 received) and review results
   are kept in a JSON file in your Claude Code configuration folder. Common key and token formats
   are masked before anything is stored; the list is not complete. Entries older than 14 days are
@@ -219,9 +221,11 @@ This runs `claude plugin validate`, compares the hook and call list with the all
 `docs/DESIGN.md` §7 condition 2, checks the source rules, and runs `claude plugin test .` twice:
 once as is and once in a temporary copy whose `ACCEPT_SDK_ORIGIN` is `true`. It also runs `tsc`
 when the engine's type files are in `.claude-plugin/types/`; how to put them there is in
-[`docs/STRUCTURE.md`](docs/STRUCTURE.md) ("타입 검사"). CI runs the same script, without `tsc`.
-The tests use Windows-shaped paths: some fail on Linux (seen with 2.1.318 and 2.1.319) and are
-expected to fail on macOS too, so run them on Windows (CI runs on Windows).
+[`docs/STRUCTURE.md`](docs/STRUCTURE.md) ("타입 검사"). CI is set up to run the same script, without `tsc`,
+on Windows, Linux and macOS; no CI workflow has run yet. The tests pass on Windows and Linux; they
+have never run on macOS.
+Most use Windows-shaped synthetic paths; `tests/posix.test.ts` adds Linux-path cases that check only where Claude Code passes
+POSIX paths as they are (on Windows they end early and count as passes).
 
 Test data is synthetic only. Never commit real session transcripts or ledger exports. Enable the
 pre-commit secret scan once per clone with `git config core.hooksPath .githooks` (it needs
