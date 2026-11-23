@@ -62,7 +62,8 @@ CI ran on Windows, Linux and macOS: 401 tests passed on each with 2.1.325 (`ci.y
 hand); `scripts/check-plugin.mjs` now accepts a test run only when the kit exits 0, every test that ran passed and as many files
 ran as tests/ holds (counts, not names), and prints the counts. Not
 checked: the `/plugin` screens, a session running the installed copy, and an install with no SSH key for GitHub.
-Next: a demo for the README; before switching to public, the two steps of STRUCTURE.md "공개 절차" skipped for the private
+The README demo is in (`assets/demo.gif`, recorded 2026-11-23 on 2.1.330; STRUCTURE.md "공개 절차").
+Next: before switching to public, the two steps of STRUCTURE.md "공개 절차" skipped for the private
 push (scan_secrets where it is available, and a person reading every file); then switching the repository to public.
 
 ## How to work here
