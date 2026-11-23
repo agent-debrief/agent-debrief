@@ -181,6 +181,8 @@ describe('condition 11: results over time', () => {
     w.store.set('rev:otherlive001', { status: 'running', session: P2, startedAt: NOW, bundleKey: `${ME}|${PEER}|${firstKey(1, 10)}`, fingerprint: 'x', calls: 0 })
     expect(((await $.command.run(cmd('run'))) as { text: string }).text).toBe(tf('runResult', 0, 1))
     expect(spawned.length).toBe(0)
+    // A refused row keeps the run line a warning.
+    expect((w.state.get('brief') as { runNoteClear?: boolean }).runNoteClear).toBe(undefined)
   })
 
   test('a new answer after the review shows "검토 끝 (그 뒤 새 답 있음)" and restarting deletes the old rev:', async ($, on) => {

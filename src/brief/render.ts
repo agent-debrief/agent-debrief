@@ -181,7 +181,8 @@ export function briefBlocks(b: BriefView | null): { blocks: Block[]; listChars: 
   if (!b) return { blocks: [{ lines: [L(t('noBrief'), 'head'), L(''), ...guide()] }], listChars: 0 }
   const blocks: Block[] = []
   const top: Line[] = [L(tf('paneHead', when(b.at, b.at)), 'title'), ...Ls(tf('briefHead', b.done, b.running, b.remaining, b.refused ?? 0))]
-  if (b.runNote) top.push(...Ls(b.runNote, 'warn'))
+  // The run line warns only when that run refused or left out a review, or started none.
+  if (b.runNote) top.push(...Ls(b.runNote, b.runNoteClear === true ? 'text' : 'warn'))
   blocks.push({ lines: top })
   // listChars: where the last row `run` would start ends (its folder line included), counted from the top of the drawing.
   let chars = top.reduce((n, l) => n + l.text.length + 1, 0)

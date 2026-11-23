@@ -31,7 +31,7 @@ checked versions (only some checks were repeated on it, `docs/gates.md`), so `/d
 so once (see [Requirements](#requirements)); this recording did not check the guards (the path guard refused one refuter search for its pattern, not
 shown on screen; the call itself was not recorded). The yellow
 line under the panel's heading counts the reviews that started (2) and those refused or over the
-limit (0).<br>
+limit (0); since this recording it is yellow only when a run started none or did not start one of its ▶ rows, and in the body colour otherwise.<br>
 Step 3: two real refuter runs in one recording, not a gate or part of the evaluation in
 `docs/gates.md`; all 8 verdicts match the true and false facts planted in the projects (4 true,
 4 false). The panel's edge cuts off the rest of the results (the reason for tiny-gate's first

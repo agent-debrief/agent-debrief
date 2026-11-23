@@ -48,12 +48,16 @@ function setup(on: any, extra: WorldOptions = {}) {
 
 describe('condition 7: starting reviews', () => {
   test('/debrief starts nothing; /debrief run after a drawn list starts one, with the target as cwd', async ($, on) => {
-    const { spawned } = setup(on)
+    const { w, spawned } = setup(on)
     await shown($)
     expect(spawned.length).toBe(0)
     const r = await $.command.run(cmd('run'))
     expect((r as { text: string }).text).toBe(tf('runResult', 1, 0))
     expect(spawned.length).toBe(1)
+    // One started and none refused: the run line is drawn in the body colour.
+    const brief = w.state.get('brief') as { runNote?: string; runNoteClear?: boolean }
+    expect(brief.runNote).toBe(tf('runNote', 1, 0, 0))
+    expect(brief.runNoteClear).toBe(true)
     // The kit hands the spawn down in the Agent tool's shape.
     expect(spawned[0]?.subagent_type ?? spawned[0]?.subagentType).toBe('agent-debrief:refuter')
     expect(spawned[0]?.cwd).toBe(TARGET)

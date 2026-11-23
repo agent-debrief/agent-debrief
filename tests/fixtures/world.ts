@@ -33,6 +33,8 @@ export type WorldOptions = {
   versionFails?: boolean
   placed?: boolean
   spawnId?: string | null
+  /** Return true to refuse the n-th spawn (counted from 1). */
+  denySpawn?: (n: number) => boolean
   /** Sees every spawn request. */
   onSpawn?: (e: Record<string, unknown>) => void
   /** Return true to refuse this store.set. */
@@ -116,7 +118,9 @@ export function world(on: On, o: WorldOptions = {}): World {
     registered.push({ kind: 'command', spec: e })
     return { value: undefined as never }
   })
+  let spawnCount = 0
   on('agent.spawn', (_, e) => {
+    if (o.denySpawn?.(++spawnCount)) return { deny: 'no' } as never
     o.onSpawn?.(e as never)
     return (o.spawnId === null ? { deny: 'no' } : { model: 'm', agentId: o.spawnId ?? AGENT }) as never
   })

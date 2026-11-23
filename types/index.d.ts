@@ -117,6 +117,8 @@ export type BriefView = {
   refused?: number
   /** Fixed words shown after `/debrief run`: started count and refusals. */
   runNote?: string
+  /** That run started at least one review and none of its ▶ rows was refused, over the limit or failed to start: the line is drawn in the body colour, not as a warning. Absent before 2026-11-24 (drawn as a warning). */
+  runNoteClear?: boolean
 }
 
 export type MapEdge = {

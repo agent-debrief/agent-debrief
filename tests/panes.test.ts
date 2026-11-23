@@ -159,6 +159,14 @@ describe('panes: the brief', () => {
     expect(tone('agent-debrief · brief')).toBe('title')
   })
 
+  test('the run line warns unless that run started reviews and refused none; a value from before the flag still warns', () => {
+    setLang('en')
+    const runTone = (b: BriefView) => briefBlocks(b).blocks.flatMap(x => x.lines).find(l => l.text === b.runNote)?.tone
+    expect(runTone(brief({ runNote: tf('runNote', 2, 0, 0), runNoteClear: true }))).toBe('text')
+    expect(runTone(brief({ runNote: tf('runNote', 2, 0, 0) }))).toBe('warn')
+    expect(runTone(brief({ runNote: tf('runNote', 1, 1, 0) }))).toBe('warn')
+  })
+
   test('times the pane cannot trust are left out, never drawn wrong', () => {
     setLang('en')
     const c = { bundleKey: 'k', peer: 'p', target: 'C:/w/p', willRun: true }
@@ -376,6 +384,8 @@ describe('panes: through the plugin', () => {
       refused: 0,
       rows: [],
       listId: 'shown0000001',
+      runNote: tf('runNote', 1, 0, 0),
+      runNoteClear: true,
       candidates: [
         { bundleKey: `${ME}|${PEER}|msg:${ME}:10-aaaa10`, peer: 'answerer', target: TARGET, willRun: true },
         { bundleKey: 'gone|gone|gone', peer: 'svc', target: 'C:/w/svc', note: '지난 run: 검토 중', running: true, willRun: false },
@@ -386,6 +396,8 @@ describe('panes: through the plugin', () => {
     await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true } as never)
     const after = w.state.get('brief') as BriefView
     expect(after.listId).toBe('shown0000001')
+    // The run line and its colour stay with the list they were drawn with.
+    expect([after.runNote, after.runNoteClear]).toEqual([tf('runNote', 1, 0, 0), true])
     expect(after.candidates.map(c => c.peer)).toEqual(['answerer'])
     expect([after.running, after.remaining, after.refused]).toEqual([0, 1, 0])
   })

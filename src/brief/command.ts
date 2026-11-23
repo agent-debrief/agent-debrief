@@ -65,14 +65,17 @@ async function openPane($: $, id: string, title: string): Promise<boolean> {
  * /debrief: builds the brief, opens the pane, and keeps the shown list only for a person's command on a placed pane.
  * `asked`: the person's own /debrief (not the redraw after a run, which lists what is left, not what arrived).
  */
-async function show($: $, kind: string, runNote?: string, why?: ReadonlyMap<string, string>, asked = false): Promise<string> {
+async function show($: $, kind: string, runNote?: { text: string; clear: boolean }, why?: ReadonlyMap<string, string>, asked = false): Promise<string> {
   const now = await tick($)
   await prune($, now).catch(() => {})
   const session = await $.session.id()
   const root = await $.session.root()
   const listId = randomId(12)
   const { brief, shown } = await buildBrief($, session, root, now, listId)
-  if (runNote) brief.runNote = runNote
+  if (runNote) {
+    brief.runNote = runNote.text
+    if (runNote.clear) brief.runNoteClear = true
+  }
   if (why) for (const c of brief.candidates) if (why.has(c.bundleKey)) c.note = `지난 run: ${why.get(c.bundleKey)}`
   mem.drawnListId = null
   mem.drawnSurface = null
@@ -182,7 +185,7 @@ async function runOnce($: $, kind: string, anyway: boolean): Promise<string> {
     if (k) why.set(k, '시작 실패')
   }
   const refused = why.size - out.noRoom.length
-  const note = tf('runNote', out.started.length, refused, out.noRoom.length)
+  const note = { text: tf('runNote', out.started.length, refused, out.noRoom.length), clear: out.started.length > 0 && why.size === 0 && out.failed.length === 0 && out.noRoom.length === 0 }
   // A new list is drawn for what is left, with each refused bundle's reason; a person's next /debrief run starts from it.
   await show($, kind, note, why)
   const result = tf('runResult', out.started.length, refused + out.noRoom.length)
@@ -461,6 +464,7 @@ export async function refreshViews($: $): Promise<void> {
       if (had.listId) next.listId = had.listId
       else delete next.listId
       if (had.runNote) next.runNote = had.runNote
+      if (had.runNote && had.runNoteClear === true) next.runNoteClear = true
       await setState($, 'brief', next)
     }
     // The map's folder only places "(이전)": without it the map is still redrawn (the brief above needs the real one).

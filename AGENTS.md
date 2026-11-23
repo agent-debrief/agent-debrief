@@ -63,6 +63,7 @@ hand); `scripts/check-plugin.mjs` now accepts a test run only when the kit exits
 ran as tests/ holds (counts, not names), and prints the counts. Not
 checked: the `/plugin` screens, a session running the installed copy, and an install with no SSH key for GitHub.
 The README demo is in (`assets/demo.gif`, recorded 2026-11-23 on 2.1.330; STRUCTURE.md "공개 절차").
+On 2026-11-24 the run line under the brief's heading became a warning only when a run started none or did not start one of its ▶ rows (round 41; 405 tests).
 Next: before switching to public, the two steps of STRUCTURE.md "공개 절차" skipped for the private
 push (scan_secrets where it is available, and a person reading every file); then switching the repository to public.
 

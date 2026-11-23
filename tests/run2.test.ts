@@ -169,10 +169,45 @@ describe('condition 7: how many start', () => {
     // A running bundle is not in the shown list at all.
     expect(await showAndRun($)).toBe(tf('runResult', 0, 0))
     expect(spawned.length).toBe(1)
+    // A run that starts none keeps its line a warning, though it refused none.
+    expect((w.state.get('brief') as { runNoteClear?: boolean }).runNoteClear).toBe(undefined)
     await w.clock.advance(2 * 60_000 + 1)
     await w.clock.settle()
     await showAndRun($)
     expect(spawned.length).toBe(2)
+  })
+  test('a run that starts one ▶ row and refuses another keeps its line a warning', async ($, on) => {
+    const { w, spawned } = setup(on, { store: { ...bundle(1, 10), ...bundle(2, 50, 'C:/work/b', P2) } })
+    await $.command.run(cmd(''))
+    const ui = await $.ui.mount(PANE)
+    await ui.unmount()
+    // Another session started bundle 2 after the list was shown: this run refuses it as running.
+    w.store.set('rev:otherlive002', { status: 'running', session: P2, startedAt: NOW, bundleKey: `${ME}|${P2}|msg:${ME}:50-a00002`, fingerprint: 'x', calls: 0 })
+    expect(((await $.command.run(cmd('run'))) as { text: string }).text).toBe(tf('runResult', 1, 1))
+    expect(spawned.length).toBe(1)
+    const brief = w.state.get('brief') as { runNote?: string; runNoteClear?: boolean }
+    expect(brief.runNote).toBe(tf('runNote', 1, 1, 0))
+    expect(brief.runNoteClear).toBe(undefined)
+  })
+  test('a run that starts one ▶ row and fails to start another keeps its line a warning', async ($, on) => {
+    // The second spawn is refused.
+    const { w, spawned } = setup(on, { store: { ...bundle(1, 10), ...bundle(2, 50, 'C:/work/b', P2) }, denySpawn: n => n === 2 })
+    expect(await showAndRun($)).toBe(tf('runResult', 1, 1))
+    expect(spawned.length).toBe(1)
+    const brief = w.state.get('brief') as { runNote?: string; runNoteClear?: boolean }
+    expect(brief.runNote).toBe(tf('runNote', 1, 1, 0))
+    expect(brief.runNoteClear).toBe(undefined)
+  })
+  test('a run that starts one ▶ row and has no room for another keeps its line a warning', async ($, on) => {
+    const store: Record<string, unknown> = { ...bundle(1, 10), ...bundle(2, 50, 'C:/work/b', P2) }
+    // 49 live reviews of another session leave room for one.
+    for (let i = 0; i < 49; i++) store[`rev:y${String(i).padStart(11, '0')}`] = { status: 'running', session: P2, startedAt: NOW, bundleKey: `${ME}|${PEER}x|y${i}`, fingerprint: 'x', calls: 0 }
+    const { w, spawned } = setup(on, { store })
+    expect(await showAndRun($)).toBe(tf('runResult', 1, 1))
+    expect(spawned.length).toBe(1)
+    const brief = w.state.get('brief') as { runNote?: string; runNoteClear?: boolean }
+    expect(brief.runNote).toBe(tf('runNote', 1, 0, 1))
+    expect(brief.runNoteClear).toBe(undefined)
   })
 })
 
