@@ -280,8 +280,11 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   request Claude Code sends to the model (`http.fetch`), including the refuter's prompt and
   the files it read. This plugin cannot prevent that. Review the plugins
   you install.
-- A fork can reuse this plugin's name. Install from this repository at a release tag, and
-  run `claude plugin validate` on what you installed to see the hooks and calls it uses.
+- A fork can reuse this plugin's name. Install from this repository
+  (`agent-debrief/agent-debrief`), not from a fork with the same name, and run
+  `claude plugin validate` on the folder the plugin runs from to see the hooks and calls it
+  uses. `claude plugin list` names that folder (`Read from:`); this was seen for an install
+  from a folder and not checked for one from GitHub. There is no release tag yet.
 
 - Any program running as you can end a running review early by editing the ledger (marking
   its record finished): the plugin treats a finished record as the end of that review. This

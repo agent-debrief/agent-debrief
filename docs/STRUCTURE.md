@@ -28,7 +28,7 @@
 ```
 agent-debrief/
 ├─ .claude-plugin/
-│  ├─ plugin.json            플러그인 이름·버전·설명·types 경로·`language` 옵션 (en·ko)
+│  ├─ plugin.json            플러그인 이름·버전·설명·만든 이·홈페이지·저장소·types 경로·`language` 옵션 (en·ko)
 │  └─ marketplace.json       한 줄 설치용 (/plugin install agent-debrief --marketplace <owner>/<repo>)
 ├─ hooks/
 │  ├─ hooks.json             {"modules": ["./register.tsx"]}

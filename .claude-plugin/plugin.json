@@ -2,6 +2,11 @@
   "name": "agent-debrief",
   "version": "0.1.0",
   "description": "Records the messages local Claude Code sessions send each other, has a read-only refuter check each answer against the answering project's files, and shows a three-column brief and a map.",
+  "author": {
+    "name": "jaehyeond"
+  },
+  "homepage": "https://github.com/agent-debrief/agent-debrief",
+  "repository": "https://github.com/agent-debrief/agent-debrief",
   "license": "MIT",
   "types": "./types/index.d.ts",
   "userConfig": {

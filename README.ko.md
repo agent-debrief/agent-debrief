@@ -32,24 +32,69 @@ Claude Code 플러그인입니다.
 - 참여하는 **모든** 세션에 플러그인이 켜져 있어야 합니다. 부탁하는 쪽과 답하는 쪽 모두입니다.
   플러그인이 없는 세션은 아무것도 기록하지 않습니다.
 
-## 설치 (첫 릴리스 전까지는 복제본에서)
+## 설치
 
-아직 마켓플레이스에 없습니다. 로컬 복제본을 세션마다 불러옵니다.
+Claude Code 터미널 세션의 입력창에서:
+
+```
+/plugin install agent-debrief --marketplace agent-debrief/agent-debrief
+```
+
+마켓플레이스를 더할지 물으면 `y`, 범위는 맨 앞의 **user** 를 그대로 고릅니다. 그래야 새로 띄우는
+모든 세션에 플러그인이 켜집니다. 부탁하는 세션과 답하는 세션 모두에 있어야 합니다. 그다음 화면에서
+`language` 옵션 (`en` 또는 `ko`) 을 고릅니다. 플러그인은 설치한 세션과 그 뒤에 띄운 세션에서 돕니다.
+이미 열려 있던 다른 세션은 다시 띄우세요 (열려 있던 세션이 설치를 스스로 받아들이는지는 확인하지 않았습니다). 전에 복제본으로
+불러온 적이 있으면 먼저 그것을 멈추세요 ([한 가지 방법으로만 불러오기](#한-가지-방법으로만-불러오기)).
+
+아직 릴리스 태그는 없습니다.
+지금까지 확인한 것 (Claude Code 2.1.330, Windows): 아래 셸 설치, `--config language=ko`, 지우기를
+저장소의 로컬 사본에서. 아직 확인하지 않은 것: GitHub 에서 설치하기, `/plugin` 화면, 설치한 사본으로
+세션을 돌리기.
+
+셸에서는 같은 설치를 이렇게 합니다. 아래는 한국어를 바로 고르는 예입니다 (기본은 `en`).
 
 ```sh
-git clone <이 저장소> agent-debrief
+claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --config language=ko
+```
+
+지우기: `claude plugin uninstall agent-debrief@agent-debrief`.
+
+### 한 가지 방법으로만 불러오기
+
+참여하는 모든 세션이 플러그인을 같은 방법으로 불러오고, 한 세션은 한 번만 불러옵니다.
+
+- 마켓플레이스에서 설치하기 전에 복제본 불러오기를 멈춥니다: `CLAUDE_CODE_PLUGIN_DIRS` 에서 빼고
+  `--plugin-dir` 를 더 주지 않습니다. 그다음 복제본을 불러온 세션을 모두 닫고, 복제본 없이 띄운
+  세션에서 설치합니다.
+- 복제본에서 돌리기 전에 마켓플레이스 사본을 지우고
+  (`claude plugin uninstall agent-debrief@agent-debrief`), 그 사본이 돌던 세션을 모두 닫습니다.
+
+이유: [`docs/gates.md`](docs/gates.md) (G9) 에 따르면 다른 agent-debrief 가 같이 뜨면 막기가 그쪽 사본에서
+일어납니다. 거기서는 두 사본 모두 폴더에서 불러왔고, 마켓플레이스 사본과 폴더 사본이 같이 뜨는 경우는
+확인하지 않았습니다. 지금까지 본 기록부 파일은 플러그인을 불러온 방법의 이름을 달고 있습니다
+(`--plugin-dir` 면 어느 폴더에서든 `agent-debrief_inline-<해시>.json`. Claude Code 의 플러그인 안내서는
+`CLAUDE_CODE_PLUGIN_DIRS` 도 폴더를 같은 방법으로 불러온다고 합니다. 기록부 파일로는 확인하지 않았습니다). 그래서 다른 방법으로 불러온 세션들은 기록부를 따로 쓸 가능성이 크고,
+그러면 부탁과 답이 짝지어지지 않습니다 (그 파일 이름들에서 추론했습니다. 마켓플레이스 설치의 파일은
+보지 못했습니다).
+
+### 복제본에서 돌리기 (개발용)
+
+먼저 마켓플레이스 사본을 지웁니다 (위).
+
+```sh
+git clone https://github.com/agent-debrief/agent-debrief
 claude --plugin-dir ./agent-debrief
 ```
 
-옵션 없이 모든 세션에서 불러오려면, 그 폴더의 절대 경로를 `CLAUDE_CODE_PLUGIN_DIRS` 에 적습니다.
-셸 환경 변수나 `~/.claude/settings.json` 의 `env` 칸에 둡니다.
-
-저장소를 공개하면 한 줄 설치 방법을 여기에 적겠습니다.
+옵션 없이 모든 세션에서 복제본을 불러오려면, 그 폴더의 절대 경로를 `CLAUDE_CODE_PLUGIN_DIRS` 에
+적습니다. 셸 환경 변수나 `~/.claude/settings.json` 의 `env` 칸에 둡니다.
 
 ## 언어
 
 창, 명령 답, 알림은 기본이 영어입니다. 한국어로 보려면 `/config` 에서 agent-debrief 의 `language`
-옵션을 `ko` 로 바꾸세요. 바꾸면 플러그인이 다시 불러와집니다 (Claude Code 2.1.325 에서 확인).
+옵션을 `ko` 로 바꾸세요. 바꾸면 플러그인이 다시 불러와집니다 (Claude Code 2.1.325 에서 폴더에서 불러온
+플러그인으로 확인). 마켓플레이스 설치에서 확인한 것은 하나입니다: 설치할 때의 `--config language=ko` 가 값을
+저장합니다. 설치한 사본이 한국어로 보여 주는 것은 보지 못했습니다.
 검토자가 쓴 주장과 이유는 검토자 자신의 말이라 옮기지 않습니다.
 
 ## 쓰는 법

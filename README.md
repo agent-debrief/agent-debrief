@@ -51,25 +51,74 @@ and the refuter is an ordinary Claude Code subagent.
 - The plugin must be loaded in **every** session that takes part, the one that asks and the one
   that answers. A session without it records nothing.
 
-## Install (from a clone, until the first release)
+## Install
 
-The plugin is not in a marketplace yet. Load it from a local clone in every session:
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install agent-debrief --marketplace agent-debrief/agent-debrief
+```
+
+Answer `y` to add the marketplace, then keep the **user** scope (the first one) so that every
+session you start has the plugin; both the asking and the answering session need it. A screen
+then sets the `language` option (`en` or `ko`). The plugin runs in the session where you
+installed it and in sessions started after; restart the other sessions that are already open
+(whether an open session picks up the install by itself was not checked). If you loaded agent-debrief from a clone before, stop that first (see
+[Load it one way only](#load-it-one-way-only)).
+
+There is no release tag yet.
+Checked so far (Claude Code 2.1.330, Windows): the shell install below, `--config language=ko` and
+the uninstall, from a local copy of the repository. Not checked yet: the install from GitHub, the
+`/plugin` screens, and a session running the installed copy.
+
+From a shell, the same install, here with Korean chosen at once (`en` is the default):
 
 ```sh
-git clone <this repository> agent-debrief
+claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --config language=ko
+```
+
+To remove it: `claude plugin uninstall agent-debrief@agent-debrief`.
+
+### Load it one way only
+
+Every session that takes part loads the plugin the same way, and each session loads it once:
+
+- Before installing from the marketplace, stop loading a clone: take it out of
+  `CLAUDE_CODE_PLUGIN_DIRS` and stop passing `--plugin-dir`. Then close every session that
+  loaded the clone, and run the install from a session started without it.
+- Before running from a clone, uninstall the marketplace copy
+  (`claude plugin uninstall agent-debrief@agent-debrief`), then close every session that ran it.
+
+Why: [`docs/gates.md`](docs/gates.md) (G9) notes that with another agent-debrief loaded beside
+it, the blocking happens in that other copy; both copies there were loaded from folders, and a
+marketplace copy beside a folder copy was not checked. The ledger files seen so far are named
+after how the plugin was loaded (`agent-debrief_inline-<hash>.json` for `--plugin-dir`, from
+whichever folder; Claude Code's plugin reference says `CLAUDE_CODE_PLUGIN_DIRS` loads a folder the
+same way, not checked for the ledger file), so
+sessions that load it different ways most likely keep separate ledgers, and their requests and
+answers do not pair up (inferred from those file names; a marketplace install's file was not
+seen).
+
+### Run from a clone (development)
+
+Uninstall the marketplace copy first (above).
+
+```sh
+git clone https://github.com/agent-debrief/agent-debrief
 claude --plugin-dir ./agent-debrief
 ```
 
-To load it in every session without the flag, name the folder (an absolute path) in
+To load the clone in every session without the flag, name the folder (an absolute path) in
 `CLAUDE_CODE_PLUGIN_DIRS`, either in your shell or in the `env` block of
 `~/.claude/settings.json`.
-
-A one-line marketplace install will be added here when the repository is published.
 
 ## Language
 
 The panels, the command replies and the notices are in English. For Korean, set agent-debrief's
-`language` option to `ko` in `/config`; a change reloads the plugin (checked on Claude Code 2.1.325).
+`language` option to `ko` in `/config`; a change reloads the plugin (checked on Claude Code 2.1.325
+with the plugin loaded from a folder). For the marketplace install, only this was checked:
+`--config language=ko` at install time stores the value. Korean output from the installed copy
+was not seen.
 The refuter's claims and reasons are its own words and are not translated.
 
 ## Use

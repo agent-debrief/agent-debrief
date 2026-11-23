@@ -54,8 +54,12 @@ starts; paths of more than 64 parts below the target are refused); the status li
 Tests pass on Linux too (2026-11-22, WSL, 2.1.325 and 2.1.330): the test world drops the folder the Linux test kit puts
 before synthetic drive paths, `tests/posix.test.ts` adds Linux-path guard cases, and CI is set up for Windows, Linux and
 macOS (not run yet; macOS never run) (401 tests).
-Next: one-line marketplace install, the first CI run (the first time the tests run on macOS), a demo, then the publishing
-steps in STRUCTURE.md.
+`.claude-plugin/marketplace.json` and the README install lines were added on 2026-11-23; the install, `--config language=ko`
+and uninstall were checked from a folder in a clean config (2.1.330). Not checked: the install from GitHub (the repository
+is not created yet), the `/plugin` screens, and a session running the installed copy.
+Next: the publishing steps in STRUCTURE.md up to a private repository (secret scan, a person reads every file, commit,
+`gh repo create --private`), then check the install from GitHub and the first CI run (the first time the tests run on
+macOS), a demo, then switching the repository to public.
 
 ## How to work here
 

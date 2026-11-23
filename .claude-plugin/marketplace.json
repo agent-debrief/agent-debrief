@@ -1,0 +1,14 @@
+{
+  "name": "agent-debrief",
+  "owner": { "name": "agent-debrief" },
+  "metadata": {
+    "description": "The agent-debrief plugin for Claude Code."
+  },
+  "plugins": [
+    {
+      "name": "agent-debrief",
+      "source": "./",
+      "description": "Records the messages local Claude Code sessions send each other, has a read-only refuter check each answer against the answering project's files, and shows a three-column brief and a map."
+    }
+  ]
+}
