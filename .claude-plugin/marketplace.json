@@ -8,7 +8,7 @@
     {
       "name": "agent-debrief",
       "source": "./",
-      "description": "Records the messages local Claude Code sessions send each other, has a read-only refuter check each answer against the answering project's files, and shows a three-column brief and a map."
+      "description": "Records the messages local Claude Code sessions send each other and, when you ask, has a read-only refuter check an answer against the answering project's files; it shows a brief that sorts the answer's claims into confirmed, needs checking and dismissed, and a map of who asked whom."
     }
   ]
 }

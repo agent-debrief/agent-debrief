@@ -17,8 +17,8 @@
 
 1. **모으고** (메인 대화끼리 주고받은 메시지. 하위 에이전트는 v0.2)
 2. **반박 검토하고** (답한 세션의 폴더 안에서만 읽을 수 있는 검토자가 그 폴더의 원본 파일로)
-3. **3칸으로 브리핑하고** (확인됨 / 추가 확인 필요 / 기각)
-4. **지도로 보여준다** (누가 누구에게 무엇을 보냈고, 무엇이 돌아왔고, 어디서 막혔나)
+3. **주장을 세 묶음으로 나눠 브리핑하고** (확인됨 / 추가 확인 필요 / 기각)
+4. **지도로 보여준다** (누가 누구에게 언제 부탁했고, 답이 왔는지, 검토 결과는 어떤지, 전달되지 않은 보내기)
 
 통로는 Claude Code 공식 기능(`SendMessage`, `ListAgents`, 에이전트 보기)을 그대로 쓴다.
 이 플러그인은 그 위에 검증·묶음·지도만 얹는다.
@@ -39,7 +39,7 @@ agent-debrief/
 │  ├─ ledger/                기록부: $.store 저장 형식, 가림 처리, 보관·상한, 묶음 계산
 │  ├─ verify/                반박 검토: 검토자 등록·실행, 검토자 알아보기(agent.list), 경로 가드(tool.call), 대신 허락(tool.check), 결과 검사
 │  ├─ shield/                메인 대화 지키기: prompt.submit(보고 막기·검토 창), session.append(줄 고쳐 쓰기), 검토자에게 보내기 막기(tool.call SendMessage·session.send), 이어 하기 막기(agent.spawn), Poll·FetchInboxMessage·GetTask·ReadWidgetContext 막기, 메인 턴 보기(turn.start), ListAgents 결과 거르기, 검토자의 @ 읽기 막기(prompt.mention), 덧붙임 빼기(prompt.attachment)
-│  ├─ brief/                 브리핑: 3칸 묶음, 터미널 알림(+toast)
+│  ├─ brief/                 브리핑: 세 묶음 (확인됨 / 추가 확인 필요 / 기각), 터미널 알림(+toast)
 │  └─ map/                   지도 패널: $.ui.open + ui.render(Pane)
 ├─ types/
 │  └─ index.d.ts             $.state 값 계약 (패널이 읽는 값, 돌고 있는 검토 `reviews`·`refuterIds`, 받은 글 `inbound`, 보여 준 목록 `shownList`, 창 값 `brief`·`map`)
@@ -131,5 +131,6 @@ DESIGN.md §8 과 §7 관문 G1–G9 에 있다.
 
 - 2026-11-23 비공개 저장소까지 했다. scan_secrets 는 이 세션에서 쓸 수 없어, 커밋 기록 전체를 gitleaks 로 검사하고 개인 문자열 (사용자 이름·메일·홈 경로·키 모양·호스트 이름·사설 IP) 을 찾아 대신했다 (모두 없음, 커밋 이메일은 noreply). 사람이 파일 전부 읽기는 하지 않았다 (사용자가 진행을 정함). `main` 만 올렸고 다른 로컬 브랜치는 올리지 않았다.
 - GitHub 에서 설치하기 (2.1.330, Windows, 빈 설정 폴더): 비공개 저장소를 SSH (`git@github.com:`) 로 받아 설치됐다. 설치된 사본은 `<설정 폴더>/plugins/cache/agent-debrief/agent-debrief/0.1.0` 에 있고 (`installed_plugins.json` 의 `installPath`, `gitCommitSha` 는 그때 올린 커밋 e495f39. 검사 스크립트를 고친 0e1f1db 뒤로는 GitHub 에서 다시 설치하지 않았다), 추적 파일 70개가 저장소와 같고, 그 사본에서 `plugin validate` 가 통과했다. `--config language=ko` 가 저장됐다.
+- 설치 범위 (2.1.330, Windows, 2026-11-24, 빈 설정 폴더, 이 저장소의 로컬 사본): `claude plugin install --help` 와 `claude plugin uninstall --help` 는 `--scope` 의 기본값을 user 로 적는다. `--scope project` 로 설치하자 `claude plugin list` 가 그 폴더에서도 다른 폴더에서도 `agent-debrief@agent-debrief` 를 `Scope: project` 로 보여 줬고, `claude plugin uninstall agent-debrief@agent-debrief --scope project` 가 지웠다 (그 뒤 `list` 에 없음). 범위 없이 설치하자 `Scope: user` 로 나왔고 범위 없이 지워졌다. GitHub 에서 받은 사본으로는 하지 않았다. 설치한 사본으로 세션을 돌리는 것, `/plugin` 화면, 마켓플레이스 설치에서 `/config` 로 언어 바꾸기는 확인하지 않았다.
 - 데모 (2026-11-23, `assets/demo.gif`, 22.5초, README 두 언어의 맨 위): Windows Terminal 의 실제 창, Claude Code 2.1.330, 자동 모드, 세션 모델 Opus 5.5 (high effort, 검토자가 같은 모델로 돌았는지는 기록에 없음), 녹화한 사람의 평소 설정 폴더 (다른 플러그인·훅이 켜져 있었을 수 있음), MCP 서버는 불러오지 않음 (`--strict-mcp-config`), 플러그인은 7d89db2 의 사본을 `--plugin-dir` 로 불러옴. 세 프로젝트 (tiny-gate 는 `tests/eval/fixture-repo` 의 사본, web-client 는 파일 하나, batch-job 은 빈 폴더) 와 세션끼리 주고받은 메시지는 지어냈고 스크립트로 기록부에 넣었다 (스크립트는 커밋하지 않음). 첫 `/debrief` 는 창을 띄울 때 인자로 줬고, `/debrief run` (두 번) 과 `/debrief map` 은 사람이 창에 쳤다. `/debrief run` 은 실제 검토자 2개로 돌았다: tiny-gate 확인 3·기각 3, web-client 확인 1·기각 1 로, 심어 둔 참·거짓과 8개 모두 같다 (검토 약 17초·23초). web-client 검토자의 검색 1건이 경로 가드에서 '패턴' (Grep·Glob 의 패턴 문제) 으로 거부됐다 (기록부 `denied`, 호출 자체는 기록되지 않음). 관문이나 평가가 아니어서 폴더 밖 읽기 시도는 보지 않았다. GIF 에는 판정 8개 중 6개가 보인다 (tiny-gate 카드가 창 끝에서 잘림). 화면 캡처 6장에서 시작 배너의 모델·요금제 줄을 모든 장면에서 가리고 아래에 설명 줄을 붙여 GIF 로 만들었다. 녹화에서 본 것: 창이 줄을 보여 준 지 10분이 지나 친 `/debrief run` 은 줄을 다시 보여 주고 한 번 더 치라고 했다 (설계대로, `SHOWN_TTL_MS`). 검토가 끝날 때마다 "Prompt dropped by a hook" 줄이 하나씩 나왔다 (자동 모드, SECURITY.md 에 적힌 대로). 두 장면 모두 GIF 에 남기고 README 의 설명 줄에 적었다.
 - 남은 것: 공개로 바꾸기 전에, 비공개로 올릴 때 하지 않은 위 순서의 두 단계 (scan_secrets 를 쓸 수 있는 세션에서 돌리기, 사람이 파일 전부 읽기) 를 한다. 공개 저장소에서 SSH 키가 없는 사람의 설치는 확인하지 않았다.

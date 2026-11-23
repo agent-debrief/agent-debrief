@@ -7,8 +7,8 @@ each other work with `SendMessage`.
 
 It records what the sessions ask each other and what comes back. When you ask, a **read-only
 refuter** checks an answer against the answering project's own files, inside that project's
-folder only. The result is a three-column brief (**confirmed / needs checking / dismissed**) and
-a map of who asked whom for what.
+folder only. The result is a brief that sorts the answer's claims into **confirmed / needs checking /
+dismissed**, and a map of who asked whom, when the answer came and what the review found.
 
 > **Status: v0.1, not released.** The gates on real sessions, the evaluation with a real model
 > and a person's check with two sessions are done ([`docs/gates.md`](docs/gates.md)). The
@@ -94,29 +94,38 @@ and the refuter is an ordinary Claude Code subagent.
 
 ## Install
 
-At the prompt of a Claude Code terminal session:
+If you loaded agent-debrief from a clone before, stop that first (see
+[Load it one way only](#load-it-one-way-only)). Then, from a shell, here with Korean chosen at once
+(`en` is the default):
+
+```sh
+claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --config language=ko
+```
+
+It installs in the user scope unless you pass `--scope` (`claude plugin install --help` on
+2.1.330), which is meant for every session you start afterwards; a session running the installed
+copy was not checked yet. Both the asking and the answering session need it.
+
+Or at the prompt of a Claude Code terminal session (not checked yet):
 
 ```
 /plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 ```
 
-Answer `y` to add the marketplace, then keep the **user** scope (the first one) so that every
-session you start has the plugin; both the asking and the answering session need it. A screen
-then sets the `language` option (`en` or `ko`). The plugin runs in the session where you
-installed it and in sessions started after; restart the other sessions that are already open
-(whether an open session picks up the install by itself was not checked). If you loaded agent-debrief from a clone before, stop that first (see
-[Load it one way only](#load-it-one-way-only)).
+What its screens ask was not checked. If one asks for a scope, pick **user** for the same reason;
+if none asks for the `language` option, set it in `/config` (not checked for this install; see
+[Language](#language)).
+
+Either way, `claude plugin list` then shows `agent-debrief@agent-debrief` with its scope; if the
+scope is not `user`, uninstall it from that scope (`--scope`) and use the shell install. Restart
+every session that was already open, the one where you typed `/plugin` included (whether an open
+session picks up the install by itself was not checked).
 
 There is no release tag yet.
-Checked so far (Claude Code 2.1.330, Windows): the shell install below with `--config language=ko`,
-from GitHub (the repository is private; it was cloned over SSH) and from a local copy, and the uninstall from a local copy. Not checked yet: the `/plugin` screens, a session
+Checked so far (Claude Code 2.1.330, Windows): the shell install above with `--config language=ko`,
+from GitHub (the repository is private; it was cloned over SSH) and from a local copy, and the uninstall from a local copy; also from a local copy, an install with `--scope project` that
+`claude plugin list` showed with its scope and `uninstall --scope project` removed. Not checked yet: the `/plugin` screens, a session
 running the installed copy, and an install by someone with no SSH key for GitHub.
-
-From a shell, the same install, here with Korean chosen at once (`en` is the default):
-
-```sh
-claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --config language=ko
-```
 
 To remove it: `claude plugin uninstall agent-debrief@agent-debrief`.
 
@@ -126,7 +135,7 @@ Every session that takes part loads the plugin the same way, and each session lo
 
 - Before installing from the marketplace, stop loading a clone: take it out of
   `CLAUDE_CODE_PLUGIN_DIRS` and stop passing `--plugin-dir`. Then close every session that
-  loaded the clone, and run the install from a session started without it.
+  loaded the clone, and run the install from a shell (or a session) started without it.
 - Before running from a clone, uninstall the marketplace copy
   (`claude plugin uninstall agent-debrief@agent-debrief`), then close every session that ran it.
 

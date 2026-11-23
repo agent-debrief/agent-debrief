@@ -5,9 +5,9 @@ Rules for any AI agent (or person) working in this repository. `CLAUDE.md` only 
 ## What this is
 
 `agent-debrief` is a Claude Code plugin (mod format: `.claude-plugin/plugin.json`, `hooks/hooks.json`,
-`hooks/register.tsx`). It records the messages local Claude Code sessions send each other, has a
-read-only refuter check the answers against the answering project's own files, and shows the result
-as a three-column brief and a map.
+`hooks/register.tsx`). It records the messages local Claude Code sessions send each other, and, when
+you ask, has a read-only refuter check an answer against the answering project's own files, and shows the result
+as a brief that sorts the answer's claims into confirmed / needs checking / dismissed, and a map of who asked whom.
 
 ## Where things are decided
 

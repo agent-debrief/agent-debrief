@@ -7,7 +7,7 @@ Claude Code 플러그인입니다.
 
 세션끼리 무엇을 부탁하고 무엇을 받았는지 기록합니다. 요청하면 **읽기 전용 검토자**가 돌아온 답을
 답한 프로젝트의 원본 파일로 반박해 봅니다. 검토자는 그 프로젝트 폴더 안만 읽습니다. 결과는
-**확인됨 / 추가 확인 필요 / 기각** 3칸 브리핑과, 누가 누구에게 무엇을 부탁했는지 보여 주는 지도로 나옵니다.
+답의 주장을 **확인됨 / 추가 확인 필요 / 기각** 으로 나눈 브리핑과, 누가 누구에게 부탁했고 답이 언제 왔으며 검토 결과가 어떤지 보여 주는 지도로 나옵니다.
 
 > **상태: v0.1, 아직 릴리스 전.** 실제 세션으로 하는 관문, 실제 모델로 돌리는 평가 시험, 두 세션으로 하는
 > 사람 확인을 마쳤습니다 ([`docs/gates.md`](docs/gates.md)). 창과 명령 답은 기본이 영어이고, 한국어는 옵션입니다
@@ -67,28 +67,35 @@ claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 
 ## 설치
 
-Claude Code 터미널 세션의 입력창에서:
+전에 복제본으로 불러온 적이 있으면 먼저 그것을 멈추세요 ([한 가지 방법으로만 불러오기](#한-가지-방법으로만-불러오기)).
+그다음 셸에서 설치합니다. 아래는 한국어를 바로 고르는 예입니다 (기본은 `en`).
+
+```sh
+claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --config language=ko
+```
+
+`--scope` 를 주지 않으면 user 범위로 설치됩니다 (2.1.330 의 `claude plugin install --help`). 그 뒤에 띄우는 모든
+세션을 위한 범위입니다 (설치한 사본으로 세션을 돌리는 것은 아직 확인하지 않았습니다). 부탁하는 세션과 답하는
+세션 모두에 있어야 합니다.
+
+Claude Code 터미널 세션의 입력창에서도 설치할 수 있습니다 (아직 확인하지 않음):
 
 ```
 /plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 ```
 
-마켓플레이스를 더할지 물으면 `y`, 범위는 맨 앞의 **user** 를 그대로 고릅니다. 그래야 새로 띄우는
-모든 세션에 플러그인이 켜집니다. 부탁하는 세션과 답하는 세션 모두에 있어야 합니다. 그다음 화면에서
-`language` 옵션 (`en` 또는 `ko`) 을 고릅니다. 플러그인은 설치한 세션과 그 뒤에 띄운 세션에서 돕니다.
-이미 열려 있던 다른 세션은 다시 띄우세요 (열려 있던 세션이 설치를 스스로 받아들이는지는 확인하지 않았습니다). 전에 복제본으로
-불러온 적이 있으면 먼저 그것을 멈추세요 ([한 가지 방법으로만 불러오기](#한-가지-방법으로만-불러오기)).
+그 화면이 무엇을 묻는지는 확인하지 않았습니다. 범위를 물으면 같은 이유로 **user** 를 고르고,
+`language` 옵션을 묻지 않으면 `/config` 에서 고르세요 (이 설치로는 확인하지 않음, [언어](#언어)).
+
+어느 쪽이든 그다음 `claude plugin list` 가 `agent-debrief@agent-debrief` 와 그 범위를 보여 줍니다. 범위가
+`user` 가 아니면 그 범위에서 지우고 (`--scope`) 셸 설치를 쓰세요. 이미 열려 있던 세션은 `/plugin` 을 친
+세션까지 모두 다시 띄우세요 (열려 있던 세션이 설치를 스스로 받아들이는지는 확인하지 않았습니다).
 
 아직 릴리스 태그는 없습니다.
-지금까지 확인한 것 (Claude Code 2.1.330, Windows): 아래 셸 설치와 `--config language=ko` 를 GitHub
-(저장소는 비공개이고, SSH 로 받음) 과 로컬 사본에서, 지우기를 로컬 사본에서. 아직 확인하지
+지금까지 확인한 것 (Claude Code 2.1.330, Windows): 위 셸 설치와 `--config language=ko` 를 GitHub
+(저장소는 비공개이고, SSH 로 받음) 과 로컬 사본에서, 지우기를 로컬 사본에서. 또 로컬 사본으로 `--scope project` 설치를 하고 `claude plugin list` 가
+그 범위를 보여 주는 것과 `uninstall --scope project` 로 지워지는 것을 봤습니다. 아직 확인하지
 않은 것: `/plugin` 화면, 설치한 사본으로 세션을 돌리기, GitHub 용 SSH 키가 없는 사람의 설치.
-
-셸에서는 같은 설치를 이렇게 합니다. 아래는 한국어를 바로 고르는 예입니다 (기본은 `en`).
-
-```sh
-claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --config language=ko
-```
 
 지우기: `claude plugin uninstall agent-debrief@agent-debrief`.
 
@@ -98,7 +105,7 @@ claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --
 
 - 마켓플레이스에서 설치하기 전에 복제본 불러오기를 멈춥니다: `CLAUDE_CODE_PLUGIN_DIRS` 에서 빼고
   `--plugin-dir` 를 더 주지 않습니다. 그다음 복제본을 불러온 세션을 모두 닫고, 복제본 없이 띄운
-  세션에서 설치합니다.
+  셸 (또는 세션) 에서 설치합니다.
 - 복제본에서 돌리기 전에 마켓플레이스 사본을 지우고
   (`claude plugin uninstall agent-debrief@agent-debrief`), 그 사본이 돌던 세션을 모두 닫습니다.
 
