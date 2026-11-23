@@ -15,7 +15,7 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
 
 - **No network or process calls of its own, no telemetry.** `scripts/check-plugin.mjs` compares the
   plugin's hook and call list (as `claude plugin validate` reports it) against a fixed allowlist (CI
-  is set up to run it; no CI workflow has run yet).
+  runs it on pushes to `main` and on pull requests; a newer push cancels a run still going).
 - **Where your data goes.** The ledger is a local file in your Claude Code configuration
   folder. When you run `/debrief`, the refuter is an ordinary Claude Code subagent: like any
   agent, the messages it reviews and the files it reads are sent to the model provider your
@@ -136,8 +136,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
 - The checks in `docs/gates.md` were run on Windows (the records for G1, G9, the human check
   and the plugin-folder check name Windows 11). The repository's tests, including path-guard
   cases with Linux paths (`tests/posix.test.ts`), pass on Linux (WSL Ubuntu 22.04, Claude Code
-  2.1.325 and 2.1.330) and are set up to run in CI on Linux and macOS (not run yet; never run on
-  macOS); they answer the file system with synthetic values. No real session was checked on Linux or macOS, so how Claude Code
+  2.1.325 and 2.1.330) and in CI on Windows, Linux and macOS (since 2026-11-23; on Windows the Linux-path cases end early
+  and count as passes); they answer the file system with synthetic values. No real session was checked on Linux or macOS, so how Claude Code
   reports real paths, links and letter case there was not checked against this plugin. Some
   native macOS and Linux builds have no Grep or Glob (Claude Code's plugin documentation, not
   checked); the refuter then reviews with Read only.
@@ -262,7 +262,7 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   that already started the review. Other protections that rest on measured behaviour are not
   named in the note: that Grep honours `head_limit: 0` and `offset: 0` (else whether
   forbidden files match could leak), and that Grep and Glob do not follow junctions (else the
-  number of matching files outside the folder could show; the names are still filtered). A weekly CI run (`latest`; set up, never run yet) compares the hook
+  number of matching files outside the folder could show; the names are still filtered). A weekly CI run (`latest`; first run by hand on 2026-11-23) compares the hook
   and call names `plugin validate` reports and runs the plugin's own tests on the newest
   release; the tests build the engine's events by hand, so a changed event shape and a change in
   live behaviour are not caught there. Releases name the Claude Code version they were checked against.
@@ -283,8 +283,10 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
 - A fork can reuse this plugin's name. Install from this repository
   (`agent-debrief/agent-debrief`), not from a fork with the same name, and run
   `claude plugin validate` on the folder the plugin runs from to see the hooks and calls it
-  uses. `claude plugin list` names that folder (`Read from:`); this was seen for an install
-  from a folder and not checked for one from GitHub. There is no release tag yet.
+  uses. For an install from a folder, `claude plugin list` names that folder (`Read from:`). For
+  an install from GitHub it does not; `<config folder>/plugins/installed_plugins.json` gives the installed copy as `installPath` and the commit
+  as `gitCommitSha` (both seen on 2.1.330; that a session runs from `installPath` is inferred, as no
+  session ran the installed copy). There is no release tag yet.
 
 - Any program running as you can end a running review early by editing the ledger (marking
   its record finished): the plugin treats a finished record as the end of that review. This

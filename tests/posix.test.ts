@@ -1,5 +1,5 @@
 // The path guard with POSIX paths, through the plugin (DESIGN.md §7 condition 8). They check where Claude Code takes
-// POSIX paths as they are (Linux; macOS expected, not run yet). On Windows the test kit turns them into drive paths, so
+// POSIX paths as they are (Linux; on macOS inferred from the CI pass of 2026-11-23, see posixEngine). On Windows the test kit turns them into drive paths, so
 // each case ends early there and counts as a pass. On Windows the same rules are covered by Windows-shaped tests:
 // reads inside and outside, links and secret names in hooks.test.ts and guard.test.ts, Grep and Glob without a path in
 // hooks.test.ts and final.test.ts, result names outside or under a link in hooks.test.ts ("result names through the

@@ -25,7 +25,7 @@ of independent review (round 12 passed both), and the code is implemented (2026-
 checks §7 conditions 1–2 (validate allow-list, source rules, tests, the ACCEPT_SDK_ORIGIN copy, tsc).
 Code review round 6 passed both the security and the functional review; DESIGN.md was then at round 27 (the later rounds follow below).
 README (en/ko), the CI workflow (then a Windows runner only, actions pinned by SHA) and `tests/eval/run.mjs` with its
-fixture were written on 2026-11-09 and reviewed (the README/CI review passed in its round 2; no CI workflow has run). The evaluation ran on
+fixture were written on 2026-11-09 and reviewed (the README/CI review passed in its round 2; no CI workflow had run then). The evaluation ran on
 2026-11-10..11 with Claude Code 2.1.318: conditions 15 and 16 passed (3 runs each; the script passed its fifth
 review round; trials and results in `docs/gates.md` "평가 시험 실측"). `tests/g9/build.mjs` builds the three
 test copies for gate G9. Gate G9 ran on 2026-11-13 with 2.1.318 (five runs; all three send-blocking layers hold;
@@ -47,19 +47,23 @@ Then sessions were named by their message name (the one ListAgents lists and Sen
 engine's envelope), each row and card shows the first request on one line, and the status line keeps the count of
 answers to review (round 35, `src/brief/names.ts`, `src/brief/status.ts`, `tests/names.test.ts`; 353 tests).
 Round 36 (2026-11-22): a Claude Code release at or above 2.1.318 runs with a once-per-session note when it is not in
-`VERIFIED_VERSIONS`; older and development builds still need `run anyway`; `.github/workflows/latest.yml` is set up
-to run the checks weekly on the newest release (never run yet); the guard also refuses a path with a link on the way, asked without resolving, so
+`VERIFIED_VERSIONS`; older and development builds still need `run anyway`; `.github/workflows/latest.yml` runs
+the checks weekly on the newest release (first run by hand on 2026-11-23); the guard also refuses a path with a link on the way, asked without resolving, so
 it does not rest on Claude Code resolving junctions alone (the target and the folders above it are asked when a review
 starts; paths of more than 64 parts below the target are refused); the status line no longer repeats the plugin name (394 tests).
 Tests pass on Linux too (2026-11-22, WSL, 2.1.325 and 2.1.330): the test world drops the folder the Linux test kit puts
-before synthetic drive paths, `tests/posix.test.ts` adds Linux-path guard cases, and CI is set up for Windows, Linux and
-macOS (not run yet; macOS never run) (401 tests).
-`.claude-plugin/marketplace.json` and the README install lines were added on 2026-11-23; the install, `--config language=ko`
-and uninstall were checked from a folder in a clean config (2.1.330). Not checked: the install from GitHub (the repository
-is not created yet), the `/plugin` screens, and a session running the installed copy.
-Next: the publishing steps in STRUCTURE.md up to a private repository (secret scan, a person reads every file, commit,
-`gh repo create --private`), then check the install from GitHub and the first CI run (the first time the tests run on
-macOS), a demo, then switching the repository to public.
+before synthetic drive paths, `tests/posix.test.ts` adds Linux-path guard cases, and CI covers Windows, Linux and
+macOS (first run 2026-11-23) (401 tests).
+`.claude-plugin/marketplace.json` and the README install lines were added on 2026-11-23. The same day the private
+repository github.com/agent-debrief/agent-debrief was created and `main` pushed; the install from GitHub (with
+`--config language=ko`) worked in a clean config (2.1.330, Windows; the private repository, cloned over SSH) and the installed
+copy matches the commit pushed then (e495f39).
+CI ran on Windows, Linux and macOS: 401 tests passed on each with 2.1.325 (`ci.yml`) and 2.1.330 (`latest.yml`, run by
+hand); `scripts/check-plugin.mjs` now accepts a test run only when the kit exits 0, every test that ran passed and as many files
+ran as tests/ holds (counts, not names), and prints the counts. Not
+checked: the `/plugin` screens, a session running the installed copy, and an install with no SSH key for GitHub.
+Next: a demo for the README; before switching to public, the two steps of STRUCTURE.md "공개 절차" skipped for the private
+push (scan_secrets where it is available, and a person reading every file); then switching the repository to public.
 
 ## How to work here
 
@@ -82,5 +86,5 @@ macOS), a demo, then switching the repository to public.
 ## Git
 
 - Commit or push only when the maintainer asks. Never force push.
-- Publishing (creating the GitHub repository, switching it to public) follows the order in
-  `docs/STRUCTURE.md` "공개 절차" and needs the maintainer's explicit go.
+- Publishing needs the maintainer's explicit go. The private repository exists (2026-11-23); before switching it to
+  public, do the two steps of `docs/STRUCTURE.md` "공개 절차" that were skipped when it was created.

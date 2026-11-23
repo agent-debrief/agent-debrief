@@ -135,7 +135,7 @@ export function world(on: On, o: WorldOptions = {}): World {
   })
   on('fs.stat', (_, e) => {
     // On Linux the test kit takes these synthetic Windows paths (C:/work/...) as relative and puts its own folder in
-    // front (…/repo/C:/work/x; seen 2026-11-22); macOS is expected to do the same (not run yet). The part before the drive letter is
+    // front (…/repo/C:/work/x; seen 2026-11-22); macOS passes the same tests (CI, 2026-11-23; whether its kit puts the folder in front too was not looked at). The part before the drive letter is
     // dropped, so every platform answers for, and records, the same synthetic path (docs/STRUCTURE.md, CI). Only a
     // POSIX folder in front is dropped: it starts with a single `/` and holds no `\` or `:` (a later `//` is allowed),
     // so a Windows path, a device path (`\\?\C:\x`, `//?/C:/x`) or a network path is left as is. A test folder at `/`

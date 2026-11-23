@@ -36,15 +36,16 @@ and the refuter is an ordinary Claude Code subagent.
   not rely on Claude Code resolving Windows junctions refuses the target folder and every read
   with a link anywhere on the way, so a link inside the answering project, such as pnpm's
   `node_modules`, cannot be read either.) A
-  weekly CI run (set up, not run yet) checks the hook names and runs the plugin's own tests on
+  weekly CI run (scheduled for Mondays; first run by hand on 2026-11-23) checks the hook names and runs the plugin's own tests on
   the newest release; it runs no live session. On a release older than 2.1.318, a development build, or a version the
   plugin cannot read as a plain release number, `/debrief run` stops and asks you to type
   `/debrief run anyway`.
 - Live checks only on Windows: the gates, the evaluation and the human check (`docs/gates.md`;
   the records for G1, G9, the human check and the plugin-folder check name Windows 11). The
   repository's tests pass on Windows and on Linux (WSL Ubuntu 22.04, Claude Code 2.1.325 and
-  2.1.330), including path-guard cases with Linux paths. CI is set up to run them on Windows,
-  Linux and macOS, but has not run yet, so the tests have never run on macOS. No real session
+  2.1.330), including path-guard cases with Linux paths. CI runs them on Windows, Linux
+  and macOS (since 2026-11-23; once the check script counted the tests, 401 passed on each, with
+  Claude Code 2.1.325 and 2.1.330). No real session
   was checked on Linux or macOS. Claude Code's plugin documentation says some native macOS
   and Linux builds have no Grep or Glob; there the refuter reviews with Read only
   (`docs/DESIGN.md` §③, not checked).
@@ -67,9 +68,9 @@ installed it and in sessions started after; restart the other sessions that are 
 [Load it one way only](#load-it-one-way-only)).
 
 There is no release tag yet.
-Checked so far (Claude Code 2.1.330, Windows): the shell install below, `--config language=ko` and
-the uninstall, from a local copy of the repository. Not checked yet: the install from GitHub, the
-`/plugin` screens, and a session running the installed copy.
+Checked so far (Claude Code 2.1.330, Windows): the shell install below with `--config language=ko`,
+from GitHub (the repository is private; it was cloned over SSH) and from a local copy, and the uninstall from a local copy. Not checked yet: the `/plugin` screens, a session
+running the installed copy, and an install by someone with no SSH key for GitHub.
 
 From a shell, the same install, here with Korean chosen at once (`en` is the default):
 
@@ -221,8 +222,8 @@ The full list of promises and limits is in [SECURITY.md](SECURITY.md). Every pro
 completion condition in [`docs/DESIGN.md`](docs/DESIGN.md) §7.
 
 - **No network or process calls of its own, no telemetry.** `scripts/check-plugin.mjs` compares
-  what the plugin hooks and calls against a fixed allow-list (CI is set up to run it; no CI
-  workflow has run yet).
+  what the plugin hooks and calls against a fixed allow-list (CI runs it on pushes to `main`
+  and on pull requests; a newer push cancels a run still going).
 - **Local ledger.** Messages (up to 1,200 characters sent, 2,000 received) and review results
   are kept in a JSON file in your Claude Code configuration folder. Common key and token formats
   are masked before anything is stored; the list is not complete. Entries older than 14 days are
@@ -270,9 +271,8 @@ This runs `claude plugin validate`, compares the hook and call list with the all
 `docs/DESIGN.md` §7 condition 2, checks the source rules, and runs `claude plugin test .` twice:
 once as is and once in a temporary copy whose `ACCEPT_SDK_ORIGIN` is `true`. It also runs `tsc`
 when the engine's type files are in `.claude-plugin/types/`; how to put them there is in
-[`docs/STRUCTURE.md`](docs/STRUCTURE.md) ("타입 검사"). CI is set up to run the same script, without `tsc`,
-on Windows, Linux and macOS; no CI workflow has run yet. The tests pass on Windows and Linux; they
-have never run on macOS.
+[`docs/STRUCTURE.md`](docs/STRUCTURE.md) ("타입 검사"). CI runs the same script, without `tsc`, on
+Windows, Linux and macOS (first run 2026-11-23); its log shows how many tests ran.
 Most use Windows-shaped synthetic paths; `tests/posix.test.ts` adds Linux-path cases that check only where Claude Code passes
 POSIX paths as they are (on Windows they end early and count as passes).
 

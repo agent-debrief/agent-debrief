@@ -2,9 +2,9 @@
 # ACCEPT_SDK_ORIGIN copy), and a secret scan of the whole history. tsc needs the engine's type files,
 # which CI cannot produce; it runs locally before a release (docs/STRUCTURE.md, "타입 검사").
 # The checks run on Windows (with the secret scan), Linux and macOS. On Linux the tests' synthetic
-# Windows paths (C:/work/...) reach fs.stat with the test folder in front (macOS not run yet), and the
+# Windows paths (C:/work/...) reach fs.stat with the test folder in front (seen on Linux), and the
 # test world drops that part; the POSIX-path cases in tests/posix.test.ts check only off Windows (on Windows
-# they end early and count as passes) (docs/STRUCTURE.md, "CI"). This workflow has never run yet.
+# they end early and count as passes) (docs/STRUCTURE.md, "CI"). First run on 2026-11-23.
 name: ci
 
 on:

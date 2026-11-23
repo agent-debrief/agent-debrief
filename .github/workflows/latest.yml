@@ -7,7 +7,7 @@
 # GitHub mails a failed scheduled run to the person who last changed the schedule below, and turns
 # scheduled runs off after 60 days without activity in a public repository. It runs on Windows, Linux
 # and macOS, like ci.yml (without the secret scan); its run steps use bash (Git Bash on Windows, where
-# the checks passed locally). This workflow has never run yet.
+# the checks passed locally). First run by hand on 2026-11-23.
 name: latest
 
 on:
