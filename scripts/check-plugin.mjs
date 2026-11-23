@@ -2,7 +2,7 @@
 //   node scripts/check-plugin.mjs
 // It runs `claude plugin validate . --json` and compares what the module hooks and calls with the allow-list,
 // then checks the source rules that validate cannot see. Exit code 1 on any mismatch.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -79,17 +79,41 @@ for (const ev of ['session.append', 'prompt.attachment']) {
 }
 
 // Condition 1: the tests pass, and the type check passes where the engine's type files are laid.
-const testOut = (() => {
-  try {
-    return execFileSync('claude', ['plugin', 'test', '.'], { encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
-  } catch (err) {
-    return String(err.stdout ?? '') + String(err.stderr ?? '')
-  }
-})()
-const failLine = /(?:^|\n)\s*(\d+) fail\b/.exec(testOut)
+/** Runs `claude plugin test <dir>`: its exit code and its stdout and stderr together (the summary is read from both). */
+const runTests = dir => {
+  const r = spawnSync('claude', ['plugin', 'test', dir], { encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
+  return { out: `${r.stdout ?? ''}\n${r.stderr ?? ''}`, status: r.error ? `${r.error.message}` : r.status }
+}
 /** The names of the failing tests and their first error lines, so a failure says which test it was. */
 const failures = out => out.split('\n').filter((l, i, all) => /^\(fail\)/.test(l) || (i > 0 && /^\(fail\)/.test(all[i - 1] ?? ''))).join('\n').slice(0, 3000)
-if (!failLine || failLine[1] !== '0') fail(`claude plugin test did not pass${failLine ? '' : ' (no "N fail" line in its output)'}\n${failures(testOut)}`)
+// The test files in tests/ (the kit reports how many files it ran): a run counts only when every one of them ran.
+// Counts, not names: the kit's summary names no files (a file the kit skipped could hide behind one it ran elsewhere).
+const TEST_FILES = (() => {
+  try {
+    return readdirSync('tests', { recursive: true }).map(String).filter(n => /\.test\.tsx?$/.test(n)).length
+  } catch (err) {
+    fail(`tests/ could not be read: ${err.message}`)
+    return -1
+  }
+})()
+/**
+ * A run passes only when the kit exits 0, its summary says 0 fail, at least one pass, every test ran
+ * passed ("N pass" equals "Ran N tests") and it ran as many files as tests/ holds: "0 pass 0 fail", a
+ * missing summary, or a file the kit did not load, is not a pass. The summary is printed so the CI log
+ * shows what ran. Colour codes are dropped before reading.
+ */
+const checkRun = ({ out: raw, status }, label) => {
+  const out = raw.replace(/\x1b\[[0-9;]*m/g, '')
+  const num = re => { const m = re.exec(out); return m ? Number(m[1]) : null }
+  const pass = num(/(?:^|\n)\s*(\d+) pass\b/), failed = num(/(?:^|\n)\s*(\d+) fail\b/)
+  const ran = /(?:^|\n)\s*Ran (\d+) tests? across (\d+) files?\b/.exec(out)
+  const summary = `${pass ?? '?'} pass, ${failed ?? '?'} fail, ${ran ? `${ran[1]} tests in ${ran[2]} files` : 'no "Ran N tests" line'} (tests/ holds ${TEST_FILES} test files), exit ${status}`
+  console.log(`… ${label}: ${summary}`)
+  if (status !== 0) fail(`${label} exited ${status}\n${failures(out)}`)
+  if (failed !== 0) fail(`${label} did not pass${failed === null ? ' (no "N fail" line in its output)' : ''}\n${failures(out)}`)
+  if (!ran || !pass || pass !== Number(ran[1]) || Number(ran[2]) !== TEST_FILES) fail(`${label}: not every test ran (${summary})`)
+}
+checkRun(runTests('.'), 'claude plugin test')
 // Condition 1: the same tests in a copy whose ACCEPT_SDK_ORIGIN is true (only that copy accepts `sdk`).
 {
   const copy = mkdtempSync(join(tmpdir(), 'agent-debrief-sdk-'))
@@ -98,14 +122,7 @@ if (!failLine || failLine[1] !== '0') fail(`claude plugin test did not pass${fai
     const cfg = join(copy, 'src', 'config.ts')
     const flipped = readFileSync(cfg, 'utf8').replace('export const ACCEPT_SDK_ORIGIN = false', 'export const ACCEPT_SDK_ORIGIN = true')
     writeFileSync(cfg, flipped)
-    let out = ''
-    try {
-      out = execFileSync('claude', ['plugin', 'test', copy], { encoding: 'utf8', shell: process.platform === 'win32', stdio: ['ignore', 'pipe', 'pipe'] })
-    } catch (err) {
-      out = String(err.stdout ?? '') + String(err.stderr ?? '')
-    }
-    const m = /(?:^|\n)\s*(\d+) fail\b/.exec(out)
-    if (!m || m[1] !== '0') fail(`claude plugin test failed in the ACCEPT_SDK_ORIGIN=true copy\n${failures(out)}`)
+    checkRun(runTests(copy), 'claude plugin test in the ACCEPT_SDK_ORIGIN=true copy')
   } finally {
     rmSync(copy, { recursive: true, force: true })
   }
