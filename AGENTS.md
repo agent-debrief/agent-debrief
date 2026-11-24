@@ -57,7 +57,7 @@ macOS (first run 2026-11-23) (401 tests).
 `.claude-plugin/marketplace.json` and the README install lines were added on 2026-11-23. The same day the private
 repository github.com/agent-debrief/agent-debrief was created and `main` pushed; the install from GitHub (with
 `--config language=ko`) worked in a clean config (2.1.330, Windows; the private repository, cloned over SSH) and the installed
-copy matches the commit pushed then (e495f39).
+copy matches the commit pushed then (e495f39; 7c1d1a1 since the 2026-11-24 history rewrite, STRUCTURE.md "공개 절차").
 CI ran on Windows, Linux and macOS: 401 tests passed on each with 2.1.325 (`ci.yml`) and 2.1.330 (`latest.yml`, run by
 hand); `scripts/check-plugin.mjs` now accepts a test run only when the kit exits 0, every test that ran passed and as many files
 ran as tests/ holds (counts, not names), and prints the counts. Not
@@ -66,8 +66,7 @@ The README demo is in (`assets/demo.gif`, recorded 2026-11-23 on 2.1.330; STRUCT
 On 2026-11-24 the run line under the brief's heading became a warning only when a run started none or did not start one of its ▶ rows (round 41; 405 tests).
 Next: the steps listed under "남은 것" in STRUCTURE.md "공개 절차": before switching to public, a person
 reads every file, the maintainer decides whether scan_secrets runs in a session that has it or the substitute checks
-recorded there stand in for it, the maintainer decides whether the repository's About text is changed to match `plugin.json`
-and whether SECURITY.md gets a second private contact for before private reporting is on or if it cannot be turned
+recorded there stand in for it, the maintainer decides whether SECURITY.md gets a second private contact for before private reporting is on or if it cannot be turned
 on, SECURITY.md and the form are matched to the server-side `advisor` tool seen in refuter records, the issue form
 and its links are checked on the private repository once this is on `main`, and every check recorded
 there runs again up to the last commit (such as the whole history of every ref, session IDs, Actions logs and what
@@ -95,7 +94,9 @@ security link and the form's required fields are checked.
 
 ## Git
 
-- Commit or push only when the maintainer asks. Never force push.
+- Commit or push only when the maintainer asks. Never force push. The one exception, the maintainer's decision on
+  2026-11-24: the history was rewritten once to drop the co-author line and force-pushed to `main` (STRUCTURE.md "공개 절차").
+- Commit messages carry no `Co-Authored-By` line, so AI tools are not listed as contributors (the maintainer's decision, 2026-11-24).
 - Publishing needs the maintainer's explicit go. The private repository exists (2026-11-23); before switching it to
   public, do the steps `docs/STRUCTURE.md` "공개 절차" lists under "남은 것" for before switching; the steps it lists
   for the same step (turning on private vulnerability reporting, checking the security link and required fields) come right after
