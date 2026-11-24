@@ -64,8 +64,16 @@ ran as tests/ holds (counts, not names), and prints the counts. Not
 checked: the `/plugin` screens, a session running the installed copy, and an install with no SSH key for GitHub.
 The README demo is in (`assets/demo.gif`, recorded 2026-11-23 on 2.1.330; STRUCTURE.md "공개 절차").
 On 2026-11-24 the run line under the brief's heading became a warning only when a run started none or did not start one of its ▶ rows (round 41; 405 tests).
-Next: before switching to public, the two steps of STRUCTURE.md "공개 절차" skipped for the private
-push (scan_secrets where it is available, and a person reading every file); then switching the repository to public.
+Next: the steps listed under "남은 것" in STRUCTURE.md "공개 절차": before switching to public, a person
+reads every file, the maintainer decides whether scan_secrets runs in a session that has it or the substitute checks
+recorded there stand in for it, the maintainer decides whether the repository's About text is changed to match `plugin.json`
+and whether SECURITY.md gets a second private contact for before private reporting is on or if it cannot be turned
+on, SECURITY.md and the form are matched to the server-side `advisor` tool seen in refuter records, the issue form
+and its links are checked on the private repository once this is on `main`, and every check recorded
+there runs again up to the last commit (such as the whole history of every ref, session IDs, Actions logs and what
+GitHub holds); at the same step, right after the switch, private vulnerability reporting
+is turned on (SECURITY.md and the issue chooser's security link point to it; the form points to SECURITY.md), and the
+security link and the form's required fields are checked.
 
 ## How to work here
 
@@ -89,4 +97,6 @@ push (scan_secrets where it is available, and a person reading every file); then
 
 - Commit or push only when the maintainer asks. Never force push.
 - Publishing needs the maintainer's explicit go. The private repository exists (2026-11-23); before switching it to
-  public, do the two steps of `docs/STRUCTURE.md` "공개 절차" that were skipped when it was created.
+  public, do the steps `docs/STRUCTURE.md` "공개 절차" lists under "남은 것" for before switching; the steps it lists
+  for the same step (turning on private vulnerability reporting, checking the security link and required fields) come right after
+  the switch.

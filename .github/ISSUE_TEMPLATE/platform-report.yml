@@ -1,0 +1,116 @@
+name: Platform report
+description: Tell us how agent-debrief behaved on macOS, Linux or a setup not yet checked.
+title: "Platform report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real sessions were checked only on Windows, so a report from macOS or Linux helps.
+
+        **Is it a security problem?** If something breaks a promise in
+        [SECURITY.md](https://github.com/agent-debrief/agent-debrief/blob/main/SECURITY.md)
+        ("What this plugin does with your data"), do not open an issue: report it privately as
+        SECURITY.md says. This holds on an unchecked platform or Claude Code version too, even
+        where SECURITY.md lists the case as a known limit. If you are not sure, report privately.
+        For example:
+        - a review started in a folder that should be refused: a drive root, your home folder, a
+          folder that holds home folders (such as `/Users` or `/home`), a system folder or one inside
+          it, a linked folder Claude Code did not resolve, a folder with a secret-folder name in its path (such as `.aws`), or the asking session's own
+          folder, any folder above it or one inside it;
+        - the refuter read a file outside the answering session's folder, a secret file (such as
+          `.env` or anything under `.ssh/`) or a path with a link on the way (even one that stays
+          inside the folder), or such a file showed up in its search results;
+        - the refuter edited a file, ran a command or used a tool other than Read, Grep, Glob and
+          the hand-back call that returns its answer;
+        - a review started although nobody entered `/debrief run` at the terminal (typed, or a
+          link in the conversation clicked) or through Remote Control;
+        - the plugin answered a permission prompt other than Claude Code's own "not granted yet"
+          prompt for the refuter reading inside the answering session's folder, or it overrode a
+          deny, an ask rule you wrote, another plugin's or hook's ask, a tool's own safety check,
+          or an organization limit;
+        - a notification, the plugin's part of the status line or the plugin's own replies in the
+          conversation showed message text, the text you asked, claims, the refuter's reasons, the
+          reasons a review was refused, folder names or session names, or the plugin put the
+          refuter's report text into the asking session's conversation.
+
+        **What to leave out.** The messages your sessions sent each other show in the
+        conversation and in the brief. The brief also shows session names (often based on
+        folder names, or folder names themselves), the claims it checked, the refuter's reasons (which may paraphrase a file
+        it read), evidence as file and line (`path:line`) and folder paths; the map shows session names (or folder names). Describe what happened in your own
+        words instead of pasting that text or showing it in a screenshot or recording, wherever
+        it appears, and do not post screenshots or recordings of the brief or map panels. Leave out keys and anything that looks
+        like one. Leave out the contents of the
+        reviewed project's files and anyone else's text. Do not attach the ledger (this plugin's JSON
+        file in `plugins/store/` in your Claude Code configuration folder), session
+        transcripts, Claude Code debug logs or hook error output; quote a single error line
+        instead, with paths, names, message text and anything that looks like a key removed.
+        Check any other screenshot or recording for folder paths, folder, project, session and user names,
+        the model and plan line, and anything else private.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Linux
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: Operating system version
+      placeholder: "macOS 15.4 (Apple silicon), Ubuntu 24.04, ..."
+  - type: input
+    id: claude-version
+    attributes:
+      label: Claude Code version
+      description: What claude --version prints.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you loaded the plugin
+      options:
+        - Shell install (claude plugin install ... --marketplace agent-debrief/agent-debrief)
+        - /plugin install typed in a Claude Code session
+        - A clone with --plugin-dir or CLAUDE_CODE_PLUGIN_DIRS
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Plugin language (the language option)
+      options:
+        - en
+        - ko
+        - Not sure
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked
+      description: Tick each step you saw work. Leave a box empty if it did not, or if you did not try it, and say which in the box below.
+      options:
+        - label: "/debrief opened the agent-debrief panel."
+        - label: "After this session asked another session and it answered, the answer showed up in the brief under **To review** (Korean: **검토할 답**)."
+        - label: "An answer showed up under **Won't start** (Korean: **시작하지 않는 답**) with a reason. Give that reason below; it is a fixed phrase such as \"home folder\" and may be copied."
+        - label: "/debrief run started a review."
+        - label: "The review finished and the brief sorted the claims into **Confirmed**, **Needs checking** and **Dismissed** (Korean: **확인됨**, **추가 확인 필요**, **기각**)."
+        - label: "/debrief map showed who asked whom."
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What you did and what you saw
+      description: In your own words. You may copy the plugin's replies to /debrief commands, the plugin's own warnings on the status line (not a status line you set up yourself), the fixed Won't start reason and a single error line, with paths, names, message text and anything that looks like a key removed. Do not paste the messages sessions sent each other, claims, evidence lines or refuter's reasons from the brief, or folder or session names.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you submit
+      options:
+        - label: This report, its title included, has no keys or anything that looks like one, ledger file, transcript, debug log or hook error output (beyond one cleaned error line), screenshot or recording of the brief or map panels, messages sessions sent each other (from any screen), claims, evidence lines or refuter's reasons, project file contents or anyone else's text, model and plan line, folder paths, folder, project, session or user names, or anything else private.
+          required: true

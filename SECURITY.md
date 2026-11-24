@@ -6,6 +6,17 @@ Please do not open a public issue for a security problem.
 Use GitHub's private vulnerability reporting on this repository
 (**Security** tab → **Report a vulnerability**).
 We aim to acknowledge a report within 7 days.
+A security problem is anything that breaks a promise under "What this plugin does with your data", also when it
+is seen on a platform or Claude Code version that was not checked or is listed under known limits below; if you
+are not sure whether it is one, report it privately.
+In a public issue (its title included), leave out keys and anything that looks like one, the ledger, transcripts,
+Claude Code debug logs and hook error output (quote one error line at most, with paths, names, message text and
+key-like strings removed), screenshots or recordings of the brief or map panels, the messages your sessions sent
+each other, the claims, evidence lines and refuter's reasons from the brief, the contents of the reviewed project's
+files, anyone else's text, folder paths, folder, project, session and user names, the model and plan line, and
+anything else private. The plugin's replies to `/debrief` commands, its own warnings on the status line (not a status line you set up
+yourself) and the fixed reason the brief gives for an answer it will not review may be copied, with paths, names,
+message text and key-like strings removed.
 
 ## What this plugin does with your data
 

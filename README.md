@@ -86,7 +86,8 @@ and the refuter is an ordinary Claude Code subagent.
   2.1.330), including path-guard cases with Linux paths. CI runs them on Windows, Linux
   and macOS (since 2026-11-23; once the check script counted the tests, 401 passed on each, with
   Claude Code 2.1.325 and 2.1.330). No real session
-  was checked on Linux or macOS. Claude Code's plugin documentation says some native macOS
+  was checked on Linux or macOS. If you try it there, the [**Platform report** issue form](https://github.com/agent-debrief/agent-debrief/issues/new?template=platform-report.yml)
+  asks what worked and what did not; a security problem goes to SECURITY.md instead. Claude Code's plugin documentation says some native macOS
   and Linux builds have no Grep or Glob; there the refuter reviews with Read only
   (`docs/DESIGN.md` §③, not checked).
 - The plugin must be loaded in **every** session that takes part, the one that asks and the one
