@@ -16,31 +16,37 @@ dismissed**, and a map of who asked whom, when the answer came and what the revi
 
 ![A Claude Code window: /debrief lists two answers to review, /debrief run reviews them, the results panel shows claims confirmed or dismissed with a file and line, and /debrief map shows who asked whom.](assets/demo.gif)
 
-<sub>How it was made: Windows, Claude Code 2.1.330, auto mode, 2026-11-23; the plugin loaded from a
+<details>
+<summary>How the demo was made (made-up projects, requests and answers; real refuter runs in one recording, not an evaluation) and what the ⚠ and the yellow notices mean</summary>
+
+Windows, Claude Code 2.1.330, auto mode, 2026-11-23; the plugin loaded from a
 copy of this repository by `--plugin-dir`; the screen in English, the plugin's default; the author's usual Claude Code settings, so other
 plugins and hooks may have been loaded; MCP servers were not loaded (`--strict-mcp-config`). No answering
 session took part: the three projects are small made-up folders, and a script wrote made-up requests
 and answers into the ledger. The numbered line under each step was added for this README, and the
-banner line with the model and the plan is hidden in every frame.<br>
-Step 1: Claude Code draws the ⚠ and the plugin name before the status line under the prompt (seen
-on 2.1.330); it is not a warning from the plugin. The "2 agents" count in the footer is Claude
-Code's and was not looked into.<br>
-Step 2: the first `/debrief run` came more than 10 minutes after the panel showed the rows, so the
-plugin showed them again and asked for the command again, and it was typed a second time. 2.1.330 is not on the plugin's list of
-checked versions (only some checks were repeated on it, `docs/gates.md`), so `/debrief run` says
-so once (see [Requirements](#requirements)); this recording did not check the guards (the path guard refused one refuter search for its pattern, not
-shown on screen; the call itself was not recorded). The yellow
-line under the panel's heading counts the reviews that started (2) and those refused or over the
-limit (0); since this recording it is yellow only when a run started none or did not start one of its ▶ rows, and in the body colour otherwise.<br>
-Step 3: two real refuter runs in one recording, not a gate or part of the evaluation in
-`docs/gates.md`; all 8 verdicts match the true and false facts planted in the projects (4 true,
-4 false). The panel's edge cuts off the rest of the results (the reason for tiny-gate's first
-dismissed claim, its last two verdicts and the closing line). Each yellow "Prompt dropped by a
-hook" line is the plugin's hook dropping a refuter's hand-off to the conversation, as
-[SECURITY.md](SECURITY.md) describes. The pop-up at the top, left of the panel, gives one review's counts as it
-finished.<br>
-Step 4: batch-job was asked but has not answered, so it appears only on the map; its yellow "no answer
-yet" is not an error.</sub>
+banner line with the model and the plan is hidden in every frame.
+
+- **Step 1:** Claude Code draws the ⚠ and the plugin name before the status line under the prompt (seen
+  on 2.1.330); it is not a warning from the plugin. The "2 agents" count in the footer is Claude
+  Code's and was not looked into.
+- **Step 2:** the first `/debrief run` came more than 10 minutes after the panel showed the rows, so the
+  plugin showed them again and asked for the command again, and it was typed a second time. 2.1.330 is not on the plugin's list of
+  checked versions (only some checks were repeated on it, `docs/gates.md`), so `/debrief run` says
+  so once (see [Requirements](#requirements)); this recording did not check the guards (the path guard refused one refuter search for its pattern, not
+  shown on screen; the call itself was not recorded). The yellow
+  line under the panel's heading counts the reviews that started (2) and those refused or over the
+  limit (0); since this recording it is yellow only when a run started none or did not start one of its ▶ rows, and in the body colour otherwise.
+- **Step 3:** two real refuter runs in one recording, not a gate or part of the evaluation in
+  `docs/gates.md`; all 8 verdicts match the true and false facts planted in the projects (4 true,
+  4 false). The panel's edge cuts off the rest of the results (the reason for tiny-gate's first
+  dismissed claim, its last two verdicts and the closing line). Each yellow "Prompt dropped by a
+  hook" line is the plugin's hook dropping a refuter's hand-off to the conversation, as
+  [SECURITY.md](SECURITY.md) describes. The pop-up at the top, left of the panel, gives one review's counts as it
+  finished.
+- **Step 4:** batch-job was asked but has not answered, so it appears only on the map; its yellow "no answer
+  yet" is not an error.
+
+</details>
 
 Install from a shell (checked with `--config language=ko` on 2.1.330, Windows) or at the prompt of a
 Claude Code session (not checked yet). It needs Claude Code 2.1.318 or later (see [Requirements](#requirements)), and the plugin must
