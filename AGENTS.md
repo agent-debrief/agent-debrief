@@ -67,7 +67,7 @@ On 2026-11-24 the run line under the brief's heading became a warning only when 
 Next: the steps listed under "남은 것" in STRUCTURE.md "공개 절차": before switching to public, a person
 reads every file, the maintainer decides whether scan_secrets runs in a session that has it or the substitute checks
 recorded there stand in for it, the maintainer decides whether SECURITY.md gets a second private contact for before private reporting is on or if it cannot be turned
-on, SECURITY.md and the form are matched to the server-side `advisor` tool seen in refuter records, the issue form
+on, the issue form
 and its links are checked on the private repository once this is on `main`, and every check recorded
 there runs again up to the last commit (such as the whole history of every ref, session IDs, Actions logs and what
 GitHub holds); at the same step, right after the switch, private vulnerability reporting

@@ -20,8 +20,10 @@ body:
         - the refuter read a file outside the answering session's folder, a secret file (such as
           `.env` or anything under `.ssh/`) or a path with a link on the way (even one that stays
           inside the folder), or such a file showed up in its search results;
-        - the refuter edited a file, ran a command or used a tool other than Read, Grep, Glob and
-          the hand-back call that returns its answer;
+        - the refuter edited a file, ran a command or used a tool other than Read, Grep, Glob, the
+          hand-back call that returns its answer and the server-side `advisor` tool (seeing it is
+          expected; see "Known limits" in SECURITY.md); any other tool counts, whether Claude Code runs it (such as
+          WebSearch) or the API does;
         - a review started although nobody entered `/debrief run` at the terminal (typed, or a
           link in the conversation clicked) or through Remote Control;
         - the plugin answered a permission prompt other than Claude Code's own "not granted yet"

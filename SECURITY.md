@@ -30,7 +30,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
 - **Where your data goes.** The ledger is a local file in your Claude Code configuration
   folder. When you run `/debrief`, the refuter is an ordinary Claude Code subagent: like any
   agent, the messages it reviews and the files it reads are sent to the model provider your
-  Claude Code session uses. The plugin sends nothing anywhere else. (Claude Code 2.1.325 documents that
+  Claude Code session uses. The plugin sends nothing anywhere else. (For tools the API runs itself in
+  the refuter's requests, see Known limits.) (Claude Code 2.1.325 documents that
   another installed plugin can read, change or redirect those requests; see the list of what
   other plugins can do below.) (Desktop notifications go
   through Claude Code's notification setting, including any notification hooks you set
@@ -78,7 +79,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   folder that is a link, lies under one, or does not answer the link check is refused. Each review is limited to 30 model
   turns, and to 80 file reads
   and searches within 10 minutes; the limit stops further reads, not the refuter's writing
-  of its answer.
+  of its answer. These limits do not count requests the API runs itself for the refuter
+  (`advisor`), which Claude Code's `/cost` counts as requests; see Known limits.
 - **Treats other sessions' messages as untrusted.** The recording hooks never act on a
   message's text. Messages reach the refuter inside marked untrusted blocks. In auto mode,
   Claude Code hands a finished subagent's answer to your main conversation; the plugin
@@ -103,13 +105,17 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   Claude that sets out to read it: in auto mode Claude can read the ledger file and
   subagent transcripts on your computer directly.)
   Claims are shown in quotes as the answering session's own words. Once a review is
-  finished, every further tool call of its refuter is refused. Your main conversation cannot
+  finished, every further tool call of its refuter is refused (except a call the API runs
+  itself; see Known limits). Your main conversation cannot
   send the refuter messages at all, while it runs or after: such a message would reach it
   outside the untrusted blocks, so the plugin refuses it.
 - **The refuter reads only the answering project's folder.** Its tools are `Read`, `Grep`
   and `Glob`, plus the hand-back call Claude Code uses to return a subagent's answer (only
   with its one text field and the engine's common fields, as observed in gate G8); it runs without your CLAUDE.md, starts in the answering session's folder, and
-  cannot edit files or run commands. A subagent inherits your session's permission mode, so
+  cannot edit files or run commands. (Its records in an evaluation run on 2.1.318 also show the
+  server-side `advisor` tool, which the API runs itself and the plugin's guard does not see;
+  see Known limits.)
+  A subagent inherits your session's permission mode, so
   this plugin does not rely on permission prompts: its own guard resolves every path
   (following symbolic links and Windows junctions, as measured on the checked versions; see
   below) and refuses any read outside that folder, any path with a link anywhere on the way
@@ -152,6 +158,20 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   reports real paths, links and letter case there was not checked against this plugin. Some
   native macOS and Linux builds have no Grep or Glob (Claude Code's plugin documentation, not
   checked); the refuter then reviews with Read only.
+- **Server-side tools in the refuter's requests.** Claude Code can declare tools that the API
+  runs itself inside a request. In the refuter's records of an evaluation run on 2.1.318 (not a
+  gate) Claude Code declared the `advisor` tool (`docs/gates.md`); whether other versions, accounts or providers declare it, or declare
+  other server-side tools, was not checked. Claude Code's plugin type file says Claude Code
+  runs nothing for such a call and no hook can refuse, rewrite or answer it. So this plugin's
+  guard does not check it and cannot stop it, and the plugin neither records nor counts it (it
+  is not in the ledger or the read limit, and the 30-turn limit counts the refuter's turns, not
+  `advisor` requests). Since nothing runs on your computer for it, the
+  `advisor` cannot read or change your files; it runs at the API with the request Claude Code
+  sent there, which can hold what the refuter has read. Nothing in this repository records what exactly the `advisor` receives. Claude
+  Code's `/cost` counts its requests. If a refuter's records show it
+  using any tool other than `Read`, `Grep`, `Glob`, the hand-back call and `advisor`, whether
+  Claude Code runs it (such as `WebSearch`) or the API does, report it
+  privately ("Reporting a vulnerability" above).
 - The ledger is a plain file that any program running as you can edit, including the
   answering session's own agent. The guard, the permission answer and the hand-off drop do
   not trust it: a running review's folder, limits and refuter ids are held by Claude Code
@@ -258,7 +278,8 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   conversation records on your computer, like any subagent's reads. The 14-day removal
   applies to this plugin's ledger only.
 - In some failures the plugin blocks more than the refuter: while Claude Code cannot list
-  running subagents, it refuses every subagent's tool calls in that session; and if its own
+  running subagents, it refuses every subagent's tool calls in that session (except calls the
+  API runs itself, see above); and if its own
   hand-off check fails, it drops every subagent's hand-off. Each case is shown in the status
   line or as a dropped-prompt line.
 - The plugin recognises the refuter's hand-off and the "not granted yet" prompt by the way

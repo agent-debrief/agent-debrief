@@ -291,7 +291,10 @@ completion condition in [`docs/DESIGN.md`](docs/DESIGN.md) §7.
   Claude's Skill tool (gate G7). Clicking a link in the conversation counts as your own input,
   even a link Claude wrote, so read what a link runs before you click it.
 - **The refuter reads only the answering folder.** Its tools are `Read`, `Grep` and `Glob`,
-  plus the hand-back call Claude Code uses to return a subagent's answer. It cannot edit files
+  plus the hand-back call Claude Code uses to return a subagent's answer. Its records may also
+  show the server-side `advisor` tool: the API runs it with the refuter's request (which can
+  hold what the refuter has read), the guard below does not see it, and the `advisor` cannot reach your files
+  (see SECURITY.md, Known limits). The refuter cannot edit files
   or run commands. A guard resolves every path to its real location (Claude Code followed links
   and junctions on the checked versions) and refuses reads outside the folder, reads through any
   link on the way (even one that stays inside), and secret files such as `.env`, keys, `.git/`
