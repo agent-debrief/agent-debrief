@@ -67,10 +67,17 @@ On 2026-11-24 the run line under the brief's heading became a warning only when 
 Next: the steps listed under "남은 것" in STRUCTURE.md "공개 절차": before switching to public, a person
 reads every file, the maintainer decides whether scan_secrets runs in a session that has it or the substitute checks
 recorded there stand in for it, the maintainer decides whether SECURITY.md gets a second private contact for before private reporting is on or if it cannot be turned
-on, the issue form
-and its links are checked on the private repository once this is on `main`, and every check recorded
-there runs again up to the last commit (such as the whole history of every ref, session IDs, Actions logs and what
-GitHub holds); at the same step, right after the switch, private vulnerability reporting
+on, the Projects linked to the repository are checked (the 2026-12-03 re-run of the recorded checks up to
+47b384c, STRUCTURE.md "공개 절차", could not read them); right before the switch, even if nothing follows the record's commit, the
+same checks run over the changes, messages, authors and committers of every commit GitHub has that 47b384c does not
+reach (the record's commit, merge commits, bot commits, `refs/pull/*` and commits a deleted or force-pushed branch
+left behind included), over the Actions runs since 2026-12-03 (pushing the record starts a `ci` run; `latest` and
+Dependabot run on schedules), and over everything GitHub holds in its state at that moment, not only what changed;
+that check is the last step before the switch: nothing is pushed between it and the switch (its result is recorded
+after the switch), and anything a schedule or bot creates meanwhile is checked too; if any check finds something, the switch waits
+until it is gone from GitHub, dropped commits and Actions logs included; if history is rewritten, the
+checks run over the whole history of every ref again, and over the pushed commits the rewrite would drop before it
+drops them; at the same step, right after the switch, private vulnerability reporting
 is turned on (SECURITY.md and the issue chooser's security link point to it; the form points to SECURITY.md), and the
 security link and the form's required fields are checked.
 
