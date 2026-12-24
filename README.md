@@ -49,7 +49,7 @@ banner line with the model and the plan is hidden in every frame.
 </details>
 
 Install from a shell (checked with `--config language=ko` on 2.1.330, Windows) or at the prompt of a
-Claude Code session (not checked yet). It needs Claude Code 2.1.318 or later (see [Requirements](#requirements)), and the plugin must
+Claude Code terminal session (not checked yet). It needs Claude Code 2.1.318 or later (see [Requirements](#requirements)), and the plugin must
 be loaded in every session that takes part; [Install](#install) has the details and what else is not checked yet.
 
 ```sh
@@ -110,8 +110,20 @@ claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --
 ```
 
 It installs in the user scope unless you pass `--scope` (`claude plugin install --help` on
-2.1.330), which is meant for every session you start afterwards; a session running the installed
-copy was not checked yet. Both the asking and the answering session need it.
+2.1.330), which is meant for every session you start afterwards; a session started after the install,
+running the installed copy, was not checked yet. Both the asking and the answering session need it.
+
+The shell install ends with a warning that `A hook may approve or rewrite every tool call before
+you're asked` and that Claude Code `Couldn't check what this hook does` (seen on 2.1.358, Windows;
+`claude plugin details agent-debrief@agent-debrief` names the hook, `tool.check`). The warning
+says what a hook at that place could do, not what this one does. At that hook the plugin hands a
+call of your main conversation on as it is, to whatever checks it next, and the one prompt it turns
+into an allow is a refuter's `Read`, `Grep` or `Glob` inside the folder it reviews, under the
+conditions [SECURITY.md](SECURITY.md) lists ("It answers one kind of permission prompt for you");
+if the hook itself fails, the call is refused, not allowed. It also refuses a refuter's call
+that fails its guard (the path, the tool or an input field), and any call of a refuter that has ended or of a subagent it cannot
+place. The code is `refuterToolCheck` in
+`src/verify/refuter-call.ts` and `src/verify/permit.ts`.
 
 Or at the prompt of a Claude Code terminal session (not checked yet):
 
@@ -125,14 +137,17 @@ if none asks for the `language` option, set it in `/config` (not checked for thi
 
 Either way, `claude plugin list` then shows `agent-debrief@agent-debrief` with its scope; if the
 scope is not `user`, uninstall it from that scope (`--scope`) and use the shell install. Restart
-every session that was already open, the one where you typed `/plugin` included (whether an open
-session picks up the install by itself was not checked).
+every session that was already open, the one where you typed `/plugin` included (on 2.1.358 a session
+that was open during the install applied the installed copy's replacing of stored lines, see
+[Run from a clone](#run-from-a-clone-development); whether an open session picks up the rest,
+recording included, was not checked).
 
 There is no release tag yet.
 Checked so far (Claude Code 2.1.330, Windows): the shell install above with `--config language=ko`,
 from GitHub (the repository is private; it was cloned over SSH) and from a local copy, and the uninstall from a local copy; also from a local copy, an install with `--scope project` that
-`claude plugin list` showed with its scope and `uninstall --scope project` removed. Not checked yet: the `/plugin` screens, a session
-running the installed copy, and an install by someone with no SSH key for GitHub.
+`claude plugin list` showed with its scope and `uninstall --scope project` removed. On 2.1.358 (Windows, 2026-12-24) the shell install
+from GitHub with `--config language=ko` worked again, this time in a configuration folder already in use. Not checked yet: the `/plugin` screens, a session
+started with the installed copy, and an install by someone with no SSH key for GitHub.
 
 To remove it: `claude plugin uninstall agent-debrief@agent-debrief`.
 
@@ -169,13 +184,23 @@ To load the clone in every session without the flag, name the folder (an absolut
 `CLAUDE_CODE_PLUGIN_DIRS`, either in your shell or in the `env` block of
 `~/.claude/settings.json`.
 
+In a session with the plugin loaded, what Claude reads from some of this repository's own files
+can come back to the main conversation as the plugin's one fixed line: a line about to be stored
+there is replaced when it carries the fixed beginning of the description the plugin gives a
+refuter when it starts one ([SECURITY.md](SECURITY.md)), and `docs/DESIGN.md`, three files under
+`src/` and five under `tests/` contain that text. Seen on 2.1.358, Windows, in a session that was
+already open when the plugin was installed and had no clone loaded: a `Read` of one of those files
+and the output of a shell `grep` that printed that text each came back as that line. Read those
+files in a session without the plugin.
+
 ## Language
 
 The panels, the command replies and the notices are in English. For Korean, set agent-debrief's
 `language` option to `ko` in `/config`; a change reloads the plugin (checked on Claude Code 2.1.325
-with the plugin loaded from a folder). For the marketplace install, only this was checked:
-`--config language=ko` at install time stores the value. Korean output from the installed copy
-was not seen.
+with the plugin loaded from a folder). For the marketplace install, this was checked:
+`--config language=ko` at install time stores the value, and on 2.1.358 the one fixed line the
+installed copy puts in place of a stored line came out in Korean. Its panels, replies and notices
+were not seen.
 The refuter's claims and reasons are its own words and are not translated.
 
 ## Use

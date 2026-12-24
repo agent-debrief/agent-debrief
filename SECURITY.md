@@ -92,8 +92,9 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   name) unless it is a message another session sent you or a known subagent's report.
   Background-task notifications, scheduled prompts, channel and Slack messages, messages
   another session forwarded, automatic continuations and other plugins' prompts are passed
-  through, except a background-task notification that names a refuter. As a second layer,
-  any line about to be stored in your main conversation that carries a refuter's id is
+  through, except a background-task notification that names a refuter (by its id, or by the
+  fixed beginning of the description the plugin gives a refuter when it starts one). As a second layer,
+  any line about to be stored in your main conversation that names a refuter in either way is
   replaced by one fixed line, whichever way it arrived (except lines you typed and messages
   from other sessions already matched as such; the transcript file may still keep a tool's
   structured record), and during a review window Claude's
@@ -200,8 +201,13 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   look-alike letters (Cyrillic а, O and 0) can still make a forged name look like another
   session's, and a forged entry dated in the future can take a real session's name without a
   tag (the real session then shows it with a tag). A forged entry cannot make the plugin hide
-  lines in your conversation or block your messages to other sessions: those checks use only
-  refuter ids that Claude Code itself lists or that this session started. It can, however,
+  lines in your conversation: that check uses only
+  refuter ids that Claude Code itself lists or that this session started, and the fixed beginning
+  of the refuter description, which is the same for every refuter and is not read from the ledger.
+  It can block a message of yours to another session in one case only: when the entry holds an id
+  (12 to 64 lowercase letters and digits) that is, letter for letter, the recipient
+  you address (letter case and a trailing ` [ref]` tag aside). A send to an id the ledger names is refused so that a refuter started by an earlier
+  process stays out of reach; a shorter or merely similar id does not match. It can also
   name one of your own subagents that has already left Claude Code's list as a refuter; that
   subagent's late report is then dropped and waking it again is refused.
 - The status line keeps the count of the session ID before `/clear` until the next main
@@ -317,8 +323,9 @@ release names; `docs/STRUCTURE.md` maps every promise to its condition in `docs/
   `claude plugin validate` on the folder the plugin runs from to see the hooks and calls it
   uses. For an install from a folder, `claude plugin list` names that folder (`Read from:`). For
   an install from GitHub it does not; `<config folder>/plugins/installed_plugins.json` gives the installed copy as `installPath` and the commit
-  as `gitCommitSha` (both seen on 2.1.330; that a session runs from `installPath` is inferred, as no
-  session ran the installed copy). There is no release tag yet.
+  as `gitCommitSha` (both seen on 2.1.330; that a session runs from `installPath` is inferred: no
+  session started after an install was checked, and the session seen applying an installed copy on 2.1.358,
+  README "Run from a clone", was not checked for where it ran from). There is no release tag yet.
 
 - Any program running as you can end a running review early by editing the ledger (marking
   its record finished): the plugin treats a finished record as the end of that review. This

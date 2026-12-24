@@ -40,7 +40,7 @@ README 를 위해 덧붙인 것이고, 시작 배너의 모델·요금제 줄은
 
 </details>
 
-셸에서 설치하거나 (`--config language=ko` 를 붙여 2.1.330, Windows 에서 확인함), Claude Code 세션의 입력창에서
+셸에서 설치하거나 (`--config language=ko` 를 붙여 2.1.330, Windows 에서 확인함), Claude Code 터미널 세션의 입력창에서
 설치합니다 (아직 확인하지 않음). Claude Code 2.1.318 이상이 필요하고 ([필요한 것](#필요한-것)), 플러그인은 함께 쓰는 세션 모두에 불러와 있어야 합니다. 자세한
 내용과 아직 확인하지 않은 다른 것은 [설치](#설치) 절에 있습니다.
 
@@ -81,8 +81,18 @@ claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief --
 ```
 
 `--scope` 를 주지 않으면 user 범위로 설치됩니다 (2.1.330 의 `claude plugin install --help`). 그 뒤에 띄우는 모든
-세션을 위한 범위입니다 (설치한 사본으로 세션을 돌리는 것은 아직 확인하지 않았습니다). 부탁하는 세션과 답하는
+세션을 위한 범위입니다 (설치한 뒤에 띄운 세션이 설치한 사본으로 도는 것은 아직 확인하지 않았습니다). 부탁하는 세션과 답하는
 세션 모두에 있어야 합니다.
+
+셸 설치는 끝에 `A hook may approve or rewrite every tool call before you're asked` 라는 경고와 Claude Code 가
+`Couldn't check what this hook does` 라는 줄을 보여 줍니다 (2.1.358, Windows 에서 봄.
+`claude plugin details agent-debrief@agent-debrief` 가 그 훅을 `tool.check` 라고 적습니다). 이 경고는 그 자리의
+훅이 할 수 있는 일을 말하는 것이고, 이 훅이 하는 일을 말하는 것이 아닙니다. 그 훅에서 플러그인은 메인 대화의 호출을
+다음 확인으로 그대로 넘기고, 허락으로 바꾸는 질문은 하나뿐입니다: 검토자가 검토하는 폴더 안에서 하는
+`Read`·`Grep`·`Glob` 이고, [SECURITY.md](SECURITY.md) ("It answers one kind of permission prompt for you") 에 적힌
+조건을 모두 채울 때입니다. 훅 자체가 실패하면 그 호출은 허락되지 않고 거절됩니다. 가드 (경로, 도구, 입력 칸) 에 걸린
+검토자의 호출, 그리고 끝난 검토자나 누구인지 알 수 없는 하위 에이전트의 호출도 이 훅이 거절합니다. 코드는
+`src/verify/refuter-call.ts` 의 `refuterToolCheck` 와 `src/verify/permit.ts` 입니다.
 
 Claude Code 터미널 세션의 입력창에서도 설치할 수 있습니다 (아직 확인하지 않음):
 
@@ -95,13 +105,16 @@ Claude Code 터미널 세션의 입력창에서도 설치할 수 있습니다 (�
 
 어느 쪽이든 그다음 `claude plugin list` 가 `agent-debrief@agent-debrief` 와 그 범위를 보여 줍니다. 범위가
 `user` 가 아니면 그 범위에서 지우고 (`--scope`) 셸 설치를 쓰세요. 이미 열려 있던 세션은 `/plugin` 을 친
-세션까지 모두 다시 띄우세요 (열려 있던 세션이 설치를 스스로 받아들이는지는 확인하지 않았습니다).
+세션까지 모두 다시 띄우세요 (2.1.358 에서 설치할 때 열려 있던 세션 하나가 설치한 사본의 저장될 줄 바꾸기를
+적용했습니다, [복제본에서 돌리기](#복제본에서-돌리기-개발용). 열려 있던 세션이 기록하기를 비롯한 나머지도
+받아들이는지는 확인하지 않았습니다).
 
 아직 릴리스 태그는 없습니다.
 지금까지 확인한 것 (Claude Code 2.1.330, Windows): 위 셸 설치와 `--config language=ko` 를 GitHub
 (저장소는 비공개이고, SSH 로 받음) 과 로컬 사본에서, 지우기를 로컬 사본에서. 또 로컬 사본으로 `--scope project` 설치를 하고 `claude plugin list` 가
-그 범위를 보여 주는 것과 `uninstall --scope project` 로 지워지는 것을 봤습니다. 아직 확인하지
-않은 것: `/plugin` 화면, 설치한 사본으로 세션을 돌리기, GitHub 용 SSH 키가 없는 사람의 설치.
+그 범위를 보여 주는 것과 `uninstall --scope project` 로 지워지는 것을 봤습니다. 2.1.358 (Windows, 2026-12-24) 에서
+GitHub 에서 받는 셸 설치와 `--config language=ko` 가 다시 됐고, 이번에는 이미 쓰던 설정 폴더였습니다. 아직 확인하지
+않은 것: `/plugin` 화면, 설치한 사본으로 세션을 새로 띄우기, GitHub 용 SSH 키가 없는 사람의 설치.
 
 지우기: `claude plugin uninstall agent-debrief@agent-debrief`.
 
@@ -135,12 +148,20 @@ claude --plugin-dir ./agent-debrief
 옵션 없이 모든 세션에서 복제본을 불러오려면, 그 폴더의 절대 경로를 `CLAUDE_CODE_PLUGIN_DIRS` 에
 적습니다. 셸 환경 변수나 `~/.claude/settings.json` 의 `env` 칸에 둡니다.
 
+플러그인을 불러온 세션에서는 Claude 가 이 저장소의 파일 몇 개에서 읽은 것이 메인 대화에 플러그인의 정해진
+한 줄로 돌아올 수 있습니다. 메인 대화에 저장될 줄에, 플러그인이 검토자를 띄울 때 붙이는 설명 글의 정해진
+앞부분이 들어 있으면 그 줄이 바뀌는데 ([SECURITY.md](SECURITY.md)), `docs/DESIGN.md` 와 `src/` 의 파일 셋,
+`tests/` 의 파일 다섯에 그 글이 들어 있습니다. 2.1.358, Windows 에서, 플러그인을 설치할 때 이미 열려 있었고
+복제본은 불러오지 않은 세션에서 봤습니다: 그 가운데 한 파일의 `Read` 와, 그 글을 출력한 셸 `grep` 의 결과가
+각각 그 한 줄로 돌아왔습니다. 그 파일들은 플러그인 없이 띄운 세션에서 읽으세요.
+
 ## 언어
 
 창, 명령 답, 알림은 기본이 영어입니다. 한국어로 보려면 `/config` 에서 agent-debrief 의 `language`
 옵션을 `ko` 로 바꾸세요. 바꾸면 플러그인이 다시 불러와집니다 (Claude Code 2.1.325 에서 폴더에서 불러온
-플러그인으로 확인). 마켓플레이스 설치에서 확인한 것은 하나입니다: 설치할 때의 `--config language=ko` 가 값을
-저장합니다. 설치한 사본이 한국어로 보여 주는 것은 보지 못했습니다.
+플러그인으로 확인). 마켓플레이스 설치에서 확인한 것: 설치할 때의 `--config language=ko` 가 값을
+저장하고, 2.1.358 에서 설치한 사본이 저장될 줄 대신 넣는 정해진 한 줄이 한국어로 나왔습니다. 그 사본의 창, 명령 답,
+알림은 보지 못했습니다.
 검토자가 쓴 주장과 이유는 검토자 자신의 말이라 옮기지 않습니다.
 
 ## 쓰는 법
