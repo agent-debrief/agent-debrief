@@ -60,6 +60,15 @@ claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 /plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 ```
 
+Restart the sessions that were already open. Then, once one session has asked another with
+`SendMessage` and the answer has come back, type in the session that asked ([Use](#use) has every command):
+
+```
+/debrief        lists the answers you can review
+/debrief run    has a refuter check the ones marked ▶
+/debrief map    shows who asked whom
+```
+
 ## What it does
 
 | Without it | With it |
@@ -144,10 +153,12 @@ recording included, was not checked).
 
 There is no release tag yet.
 Checked so far (Claude Code 2.1.330, Windows): the shell install above with `--config language=ko`,
-from GitHub (the repository is private; it was cloned over SSH) and from a local copy, and the uninstall from a local copy; also from a local copy, an install with `--scope project` that
+from GitHub (the repository was private then; it was cloned over SSH) and from a local copy, and the uninstall from a local copy; also from a local copy, an install with `--scope project` that
 `claude plugin list` showed with its scope and `uninstall --scope project` removed. On 2.1.358 (Windows, 2026-12-24) the shell install
-from GitHub with `--config language=ko` worked again, this time in a configuration folder already in use. Not checked yet: the `/plugin` screens, a session
-started with the installed copy, and an install by someone with no SSH key for GitHub.
+from GitHub with `--config language=ko` worked again, this time in a configuration folder already in use. On 2026-12-25, after the repository became public, the shell
+install without `--config` worked on 2.1.358 (Windows) in an empty configuration folder with SSH blocked: the clone over SSH failed, Claude Code
+tried again over HTTPS and installed the plugin, and said one option was not set yet (the plugin has one, the language). Not checked yet: the `/plugin` screens and a session
+started with the installed copy.
 
 To remove it: `claude plugin uninstall agent-debrief@agent-debrief`.
 

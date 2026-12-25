@@ -52,6 +52,15 @@ claude plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 /plugin install agent-debrief --marketplace agent-debrief/agent-debrief
 ```
 
+이미 열려 있던 세션은 다시 띄우세요. 그다음 한 세션이 `SendMessage` 로 다른 세션에 부탁하고 답이 돌아오면,
+부탁한 세션에서 칩니다 (명령 전체는 [쓰는 법](#쓰는-법)):
+
+```
+/debrief        검토할 수 있는 답을 보여 줍니다
+/debrief run    ▶ 표시된 답을 검토자가 확인합니다
+/debrief map    누가 누구에게 부탁했는지 보여 줍니다
+```
+
 ## 하는 일
 
 | 없을 때 | 있을 때 |
@@ -111,10 +120,12 @@ Claude Code 터미널 세션의 입력창에서도 설치할 수 있습니다 (�
 
 아직 릴리스 태그는 없습니다.
 지금까지 확인한 것 (Claude Code 2.1.330, Windows): 위 셸 설치와 `--config language=ko` 를 GitHub
-(저장소는 비공개이고, SSH 로 받음) 과 로컬 사본에서, 지우기를 로컬 사본에서. 또 로컬 사본으로 `--scope project` 설치를 하고 `claude plugin list` 가
+(그때 저장소는 비공개였고, SSH 로 받음) 과 로컬 사본에서, 지우기를 로컬 사본에서. 또 로컬 사본으로 `--scope project` 설치를 하고 `claude plugin list` 가
 그 범위를 보여 주는 것과 `uninstall --scope project` 로 지워지는 것을 봤습니다. 2.1.358 (Windows, 2026-12-24) 에서
-GitHub 에서 받는 셸 설치와 `--config language=ko` 가 다시 됐고, 이번에는 이미 쓰던 설정 폴더였습니다. 아직 확인하지
-않은 것: `/plugin` 화면, 설치한 사본으로 세션을 새로 띄우기, GitHub 용 SSH 키가 없는 사람의 설치.
+GitHub 에서 받는 셸 설치와 `--config language=ko` 가 다시 됐고, 이번에는 이미 쓰던 설정 폴더였습니다. 2026-12-25 에 저장소를 공개로 바꾼 뒤,
+`--config` 없는 셸 설치가 2.1.358 (Windows) 의 빈 설정 폴더에서 SSH 를 막은 채로 됐습니다: SSH 로 받기가 실패하자 Claude Code 가
+HTTPS 로 다시 받아 설치했고, 정하지 않은 설정이 하나 있다고 알려 줬습니다 (이 플러그인의 설정은 언어 하나입니다). 아직 확인하지
+않은 것: `/plugin` 화면, 설치한 사본으로 세션을 새로 띄우기.
 
 지우기: `claude plugin uninstall agent-debrief@agent-debrief`.
 

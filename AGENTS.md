@@ -61,7 +61,7 @@ copy matches the commit pushed then (e495f39; 7c1d1a1 since the 2026-11-24 histo
 CI ran on Windows, Linux and macOS: 401 tests passed on each with 2.1.325 (`ci.yml`) and 2.1.330 (`latest.yml`, run by
 hand); `scripts/check-plugin.mjs` now accepts a test run only when the kit exits 0, every test that ran passed and as many files
 ran as tests/ holds (counts, not names), and prints the counts. Not
-checked then: the `/plugin` screens, a session running the installed copy (for what was seen of one on 2026-12-24, see below), and an install with no SSH key for GitHub.
+checked then: the `/plugin` screens, a session running the installed copy (for what was seen of one on 2026-12-24, see below), and an install with no SSH key for GitHub (checked on 2026-12-25 with SSH blocked, see below).
 The README demo is in (`assets/demo.gif`, recorded 2026-11-23 on 2.1.330; STRUCTURE.md "공개 절차").
 On 2026-11-24 the run line under the brief's heading became a warning only when a run started none or did not start one of its ▶ rows (round 41; 405 tests).
 On 2026-12-24, with Claude Code 2.1.358 on Windows, the check script passed (405 tests; the gates and the evaluation were not re-run), the shell install
@@ -70,27 +70,18 @@ install prints about the `tool.check` hook and say "terminal session" at the fir
 beginning of the description the plugin gives a refuter is replaced too, so in a session with the plugin loaded what the main conversation reads from nine of
 this repository's files can come back as the plugin's one fixed line (seen in a session that was open during the install; a session started after an install is still not checked); and
 `actions/setup-node` went to v7.2.0 in a maintainer commit in place of merging the Dependabot pull request.
-Next: the steps listed under "남은 것" in STRUCTURE.md "공개 절차" (the maintainer decided on 2026-12-03 that the
-recorded checks stand in for scan_secrets, that SECURITY.md gets no second private contact, that secret scanning and push protection are turned on right after the switch, and that the repository goes back to private if private vulnerability reporting cannot be turned on; on 2026-12-25 the maintainer confirmed the four steps right after the switch and the same rule for any of them failing or finding something, STRUCTURE.md
-"공개 전 결정"): before switching to public, a person reads every file, the Projects linked to the repository are read again in the last check (the 2026-12-03 re-run of the recorded checks up to
-47b384c could not read them; on 2026-12-24 there were none, STRUCTURE.md "공개 절차"); right before the switch, even if nothing follows the record's commit, the
-same checks run over the changes, messages, authors and committers of every commit GitHub has that 47b384c does not
-reach (the record's commit, merge commits, bot commits, `refs/pull/*` and commits a deleted or force-pushed branch
-left behind included), over the Actions runs since 2026-12-03 (pushing the record starts a `ci` run; `latest` and
-Dependabot run on schedules), and over everything GitHub holds in its state at that moment, not only what changed;
-that check is the last step before the switch: nothing is pushed between it and the switch (its result is recorded
-after the switch, see below), and anything a schedule or bot creates meanwhile is checked too; if any check finds something, the switch waits
-until it is gone from GitHub, dropped commits and Actions logs included; if history is rewritten, the
-checks run over the whole history of every ref again, and over the pushed commits the rewrite would drop before it
-drops them; at the same step, right after the switch: (1) private vulnerability reporting
-is turned on and "Report a vulnerability" shows on the Security tab (SECURITY.md and the issue chooser's security link
-point to it; the form points to SECURITY.md); (2) secret scanning and push protection are turned on, confirmed in the
-settings, and their alerts on the Security tab read once the first scan is done;
-(3) the security link and the form's required fields are checked; (4) the commit recording the last check is pushed
-only after (2) is done and the same checks find nothing in it, and the log of the run its push starts, and whatever a schedule or bot created after the switch, are searched;
-if any of these fails or finds something (an alert included), the repository
-goes back to private at once, the maintainer decides what follows, the reason is recorded, and the last check runs
-again before the next switch.
+The repository is public since 2026-12-25 (STRUCTURE.md "공개 절차", the "공개" line; DESIGN.md round 47). Before the switch the maintainer had decided on 2026-12-03 that the
+recorded checks stand in for scan_secrets, that SECURITY.md gets no second private contact, that secret scanning and push protection are turned on right after the switch, and that the repository goes back to private if private vulnerability reporting cannot be turned on; on 2026-12-25 the maintainer confirmed the four steps right after the switch and the same rule for any of them failing or finding something (STRUCTURE.md
+"공개 전 결정"). No person read every file before the switch: asked whether to read them or skip that, the maintainer answered on 2026-12-25 to publish quickly.
+The last check, run on 2026-12-24 after cc6d5eb was pushed, found nothing (right before the switch on 2026-12-25 only the run count, the refs and the counts of pull requests, issues and comments were read again; they had not changed): the same checks over the changes, messages, authors and committers of every commit GitHub had that 47b384c does not
+reach (cc6d5eb, 434bec1 and Dependabot's commit under `refs/pull/1/head`), over the logs of the eleven Actions runs since 2026-12-03, and over everything GitHub held in its state (the Projects included: none). It could not read the
+rule sets (read after the switch: none) or the organization's packages (the token has no scope for them; not read).
+Right after the switch: (1) private vulnerability reporting was turned on and "Report a vulnerability" shows on the Security tab; (2) secret scanning and push protection were turned on
+and the Security tab said no secrets were found (nothing was found that says whether the first scan had finished; the scan-history API answered 404); (3) the issue chooser's security link opens the advisory form (seen as the maintainer only) and the Platform report form refused to be created with its required fields empty;
+(4) the commit recording all this is pushed only after (2) and after the same checks find nothing in it; what its push starts, and whatever a schedule or bot creates after the switch, is searched afterwards and is not in that commit.
+The same day the repository got topics, the READMEs got the first commands to type after the install, and the shell install was checked in an empty configuration folder with SSH blocked (it fell back to HTTPS).
+If the repository ever goes back to private, the procedures STRUCTURE.md "공개 절차" lists for before a switch and for right after it apply again.
+Not done: a release tag (README and SECURITY.md say there is none), a live session on macOS or Linux, a session started after an install, the `/plugin` screens.
 
 ## How to work here
 
@@ -115,8 +106,8 @@ again before the next switch.
 - Commit or push only when the maintainer asks. Never force push. The one exception, the maintainer's decision on
   2026-11-24: the history was rewritten once to drop the co-author line and force-pushed to `main` (STRUCTURE.md "공개 절차").
 - Commit messages carry no `Co-Authored-By` line, so AI tools are not listed as contributors (the maintainer's decision, 2026-11-24).
-- Publishing needs the maintainer's explicit go. The private repository exists (2026-11-23); before switching it to
-  public, do the steps `docs/STRUCTURE.md` "공개 절차" lists under "남은 것" for before switching; the steps it lists
-  for the same step (turning on private vulnerability reporting and secret scanning with push protection, reading the
-  alerts, checking the security link and required fields, pushing the checked record of the last check and searching
-  its run's log, and going back to private if any of them fails or finds something) come right after the switch.
+- Publishing needs the maintainer's explicit go. The repository is public since 2026-12-25 (the maintainer's go that day). If it
+  goes back to private, a new switch needs a new go and the procedures `docs/STRUCTURE.md` "공개 절차" lists: the last check
+  before the switch, and right after it turning on private vulnerability reporting and secret scanning with push protection,
+  reading the alerts, checking the security link and required fields, pushing the checked record and searching
+  its run's log, and going back to private if any of them fails or finds something.
